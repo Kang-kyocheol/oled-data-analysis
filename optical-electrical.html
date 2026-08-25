@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OLED Data Analysis</title>
+  <title>OLED Optical–Electrical Analysis</title>
 
   <!-- Browser libraries -->
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -35,14 +35,14 @@
 
     .app {
       width: calc(100vw - 20px);
-      max-width: none;
+      max-width: 1800px;
       margin: 10px auto;
       background: var(--card);
       border-radius: 18px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.08);
       overflow: hidden;
       display: grid;
-      grid-template-columns: 240px minmax(0, 1fr);
+      grid-template-columns: 250px minmax(0, 1fr);
       min-height: 100vh;
     }
 
@@ -158,6 +158,82 @@
       align-items: stretch;
     }
 
+    .upload-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .upload-card {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 5px 16px rgba(0,0,0,0.035);
+    }
+
+    .upload-card.jv {
+      border-color: #cddced;
+      background: linear-gradient(145deg, #fff 0%, #f7fbff 100%);
+    }
+
+    .upload-step {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--soft);
+      color: var(--main);
+      font-weight: 900;
+    }
+
+    .upload-card.jv .upload-step {
+      background: #eaf3fc;
+      color: #1d5f9c;
+    }
+
+    .upload-copy h3 {
+      margin: 0 0 5px;
+      font-size: 16px;
+    }
+
+    .upload-copy p {
+      margin: 0 0 7px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .upload-file-name {
+      overflow: hidden;
+      color: #444;
+      font-size: 12px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .upload-button {
+      min-width: 120px;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--main);
+      color: #fff;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .upload-card.jv .upload-button {
+      background: #236aa6;
+    }
+
     .file-label {
       border: 1px solid var(--line);
       border-radius: 6px 0 0 6px;
@@ -191,6 +267,15 @@
       gap: 14px;
       margin-bottom: 22px;
       flex-wrap: wrap;
+      position: sticky;
+      top: 8px;
+      z-index: 20;
+      padding: 9px;
+      border: 1px solid rgba(233,233,233,0.9);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 5px 18px rgba(0,0,0,0.04);
     }
 
     .tabs button {
@@ -224,7 +309,7 @@
 
     .sample-layout {
       display: grid;
-      grid-template-columns: 1fr 150px;
+      grid-template-columns: minmax(0, 1fr) 280px;
       gap: 14px;
     }
 
@@ -263,8 +348,9 @@
     }
 
     .sample-buttons {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: start;
       gap: 10px;
     }
 
@@ -281,11 +367,12 @@
       background: var(--main);
       color: #fff;
       border-color: var(--main);
+      grid-column: 1 / -1;
     }
 
     .figure-buttons {
       display: grid;
-      grid-template-columns: repeat(4, minmax(140px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
       margin-bottom: 24px;
     }
@@ -307,8 +394,8 @@
 
     .chart-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 34px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
       margin-bottom: 26px;
     }
 
@@ -318,6 +405,10 @@
       background: #fff;
       padding: 24px;
       box-shadow: 0 6px 18px rgba(0,0,0,0.035);
+    }
+
+    .chart-grid .card:first-child {
+      grid-column: 1 / -1;
     }
 
     .card h3 {
@@ -330,8 +421,444 @@
 
     .plot {
       width: 100%;
-      height: 660px;
-      min-height: 600px;
+      height: 540px;
+      min-height: 500px;
+    }
+
+    button {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(58, 0, 23, 0.10);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid rgba(160, 0, 59, 0.18);
+      outline-offset: 2px;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin: 34px 0 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--soft);
+    }
+
+    [id$="Section"] {
+      scroll-margin-top: 82px;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+      color: var(--main);
+      font-size: 24px;
+      letter-spacing: -0.4px;
+    }
+
+    .section-heading p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .notice {
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: #fff7fa;
+      color: #6f1638;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .group-panel {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 150px;
+      flex: 1;
+    }
+
+    .field.compact {
+      flex: 0 1 190px;
+    }
+
+    .field label {
+      color: #555;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      min-height: 40px;
+      padding: 9px 10px;
+      border: 1px solid #dcdcdc;
+      border-radius: 7px;
+      background: #fff;
+      font: inherit;
+    }
+
+    .field input[type="color"] {
+      padding: 4px;
+    }
+
+    .action {
+      min-height: 40px;
+      padding: 9px 16px;
+      border: 1px solid var(--main);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--main);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .action.filled {
+      background: var(--main);
+      color: #fff;
+    }
+
+    .selection-status {
+      min-height: 22px;
+      margin-top: 10px;
+      color: #555;
+      font-size: 12px;
+    }
+
+    .sample-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sample-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .group-badge {
+      flex: 0 0 auto;
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .stats-controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .target-selector-card {
+      min-width: 0;
+      padding: 15px;
+      border: 1px solid #e3d7dc;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fff 0%, #fff9fb 100%);
+      box-shadow: 0 4px 14px rgba(92, 28, 55, 0.05);
+    }
+
+    .target-selector-card label {
+      display: block;
+      margin-bottom: 9px;
+      color: #4a3440;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .target-selector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .target-selector-head select {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .target-selected-value {
+      flex: 0 0 auto;
+      min-width: 92px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: var(--main);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .target-selector-card input[type="range"] {
+      width: 100%;
+      accent-color: var(--main);
+      cursor: pointer;
+    }
+
+    .target-selector-card input[type="range"]:disabled {
+      cursor: not-allowed;
+      opacity: 0.4;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .stats-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 18px;
+      min-width: 0;
+    }
+
+    .stats-card h3 {
+      margin: 0 0 5px;
+      color: var(--main);
+      font-size: 17px;
+    }
+
+    .stats-card p {
+      margin: 0 0 13px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .stats-visual-toolbar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 0 0 18px;
+      padding: 14px;
+      border: 1px solid #ead8df;
+      border-radius: 10px;
+      background: #fffafd;
+    }
+
+    .stats-target-row {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 10px 0 6px;
+    }
+
+    .stats-target-row .field {
+      max-width: 250px;
+    }
+
+    .stats-plot {
+      width: 100%;
+      height: 470px;
+      margin: 4px 0 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table-label {
+      margin: 14px 0 8px;
+      color: #555;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .table-wrap {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #eeeeee;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .data-table th:first-child,
+    .data-table td:first-child,
+    .data-table th:nth-child(2),
+    .data-table td:nth-child(2) {
+      text-align: left;
+    }
+
+    .data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #fbf3f6;
+      color: #6c1637;
+      font-weight: 900;
+    }
+
+    .data-table tbody tr:nth-child(even) {
+      background: #fcfcfc;
+    }
+
+    .empty-state {
+      padding: 34px 16px;
+      color: #888;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .iv-card {
+      border: 1px solid #e3c5d1;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fff 0%, #fffafd 100%);
+      padding: 22px;
+      box-shadow: 0 8px 22px rgba(88, 0, 34, 0.055);
+    }
+
+    .iv-controls {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    #plot4,
+    #plot5 {
+      width: 100%;
+      height: 600px;
+    }
+
+    .jv-workspace {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.78fr) minmax(0, 2.22fr);
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .jv-sample-panel {
+      position: sticky;
+      top: 82px;
+      border: 1px solid #dce6ef;
+      border-radius: 12px;
+      background: #fff;
+      padding: 16px;
+    }
+
+    .jv-sample-panel h3 {
+      margin: 0 0 6px;
+      color: #225f92;
+    }
+
+    #jvSampleList {
+      height: 280px;
+      margin: 12px 0;
+    }
+
+    .jv-button-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .jv-button-grid button {
+      min-height: 38px;
+      border: 1px solid #d9e4ed;
+      border-radius: 7px;
+      background: #fff;
+      color: #31566f;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .jv-controls-panel {
+      min-width: 0;
+    }
+
+    .jv-chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .jv-chart-card {
+      min-width: 0;
+      border: 1px solid #dce6ef;
+      border-radius: 12px;
+      background: #fff;
+      padding: 14px;
+    }
+
+    .jv-chart-card h3 {
+      margin: 0;
+      color: #225f92;
+      text-align: center;
+      font-size: 17px;
+    }
+
+    .jv-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .inline-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin: 10px 0;
+      color: #555;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .inline-checks label {
+      display: flex;
+      gap: 6px;
+      align-items: center;
     }
 
     .control-card {
@@ -512,7 +1039,8 @@
       margin-top: 6px;
     }
 
-    #fileInput {
+    #fileInput,
+    #jvFileInput {
       display: none;
     }
 
@@ -543,8 +1071,23 @@
       .chart-grid,
       .bottom-tools,
       .scale-grid,
-      .figure-buttons {
+      .figure-buttons,
+      .stats-grid,
+      .stats-controls,
+      .stats-visual-toolbar,
+      .iv-controls,
+      .upload-grid,
+      .jv-workspace,
+      .jv-chart-grid {
         grid-template-columns: 1fr;
+      }
+
+      .jv-sample-panel {
+        position: static;
+      }
+
+      .chart-grid .card:first-child {
+        grid-column: auto;
       }
 
       .plot {
@@ -609,35 +1152,85 @@
       </div>
     </div>
 
-    <div class="file-row">
-      <div class="file-label">Selected File</div>
-      <div id="selectedFile" class="file-name">No file selected</div>
-      <button class="primary" onclick="pickFile()">Change File</button>
-      <input id="fileInput" type="file" accept=".zip" />
+    <div class="upload-grid">
+      <article class="upload-card">
+        <div class="upload-step">01</div>
+        <div class="upload-copy">
+          <h3>OLED IVL 전체 분석</h3>
+          <p>V, J, L, CE, PE, EQE 컬럼이 포함된 Excel ZIP을 사용합니다.</p>
+          <div id="selectedFile" class="upload-file-name">선택된 IVL 파일 없음</div>
+        </div>
+        <button class="upload-button" onclick="pickFile()">IVL ZIP 선택</button>
+        <input id="fileInput" type="file" accept=".zip" />
+      </article>
+
+      <article class="upload-card jv">
+        <div class="upload-step">02</div>
+        <div class="upload-copy">
+          <h3>단독 J–V 분석</h3>
+          <p>V와 J 컬럼만 있는 Excel ZIP도 사용할 수 있으며 아래 J–V 영역에만 반영됩니다.</p>
+          <div id="selectedJvFile" class="upload-file-name">선택된 J–V 파일 없음</div>
+        </div>
+        <button class="upload-button" onclick="pickJvFile()">J–V ZIP 선택</button>
+        <input id="jvFileInput" type="file" accept=".zip" />
+      </article>
     </div>
 
     <div class="tabs">
-      <button class="active">J–V–L</button>
-      <button>EQE</button>
-      <button>Power Efficiency</button>
-      <button>Luminance</button>
+      <button class="active" onclick="scrollToSection('graphsSection')">그래프</button>
+      <button onclick="scrollToSection('statisticsSection')">통계표</button>
+      <button onclick="scrollToSection('ivAnalysisSection')">단독 J–V 분석</button>
       <button onclick="selectAllSamples()">Select All</button>
       <button onclick="clearAllSamples()">Clear All</button>
     </div>
 
-    <section class="sample-card">
+    <section class="sample-card" id="sampleSection">
       <h3>샘플 선택 / 정렬</h3>
+      <div class="notice">샘플을 클릭해 복수 선택할 수 있습니다. 선택된 여러 샘플은 상대 순서를 유지한 채 함께 이동하며, 그룹을 지정하면 같은 색상과 서로 다른 심볼로 표시됩니다.</div>
       <div class="sample-layout">
         <div id="sampleList" class="sample-list"></div>
         <div class="sample-buttons">
-          <button onclick="moveSample(-1)">▲ 위로 이동</button>
-          <button onclick="moveSample(1)">▼ 아래로 이동</button>
+          <button onclick="moveSamples('up')">▲ 한 칸 위</button>
+          <button onclick="moveSamples('down')">▼ 한 칸 아래</button>
+          <button onclick="moveSamples('top')">⏫ 맨 위</button>
+          <button onclick="moveSamples('bottom')">⏬ 맨 아래</button>
           <button onclick="selectAllSamples()">전체 선택</button>
           <button onclick="clearAllSamples()">전체 해제</button>
           <button class="export" onclick="exportExcel()">데이터 추출</button>
         </div>
       </div>
+      <div class="group-panel">
+        <div class="form-row">
+          <div class="field">
+            <label for="groupName">그룹명</label>
+            <input id="groupName" list="groupNameList" placeholder="예: Reference, DBR 2 dyad">
+            <datalist id="groupNameList"></datalist>
+          </div>
+          <div class="field compact">
+            <label for="groupColor">그룹 색상</label>
+            <input id="groupColor" type="color" value="#4d4d4d">
+          </div>
+          <button class="action filled" onclick="assignSelectedGroup()">선택 샘플 그룹 지정</button>
+          <button class="action" onclick="ungroupSelectedSamples()">그룹 해제</button>
+        </div>
+        <div class="form-row" style="margin-top:10px;">
+          <div class="field">
+            <label for="groupPicker">기존 그룹 빠른 선택</label>
+            <select id="groupPicker"><option value="">그룹을 선택하세요</option></select>
+          </div>
+          <button class="action" onclick="selectWholeGroup()">그룹 전체 선택</button>
+          <button class="action" onclick="sortSamplesByGroup()">그룹별 자동 정렬</button>
+        </div>
+        <div id="selectionStatus" class="selection-status">업로드 후 샘플을 선택해주세요.</div>
+        <div class="inline-checks" style="margin-bottom:0;">
+          <label><input id="ivlShowGroupMean" type="checkbox" checked onchange="drawPlots()"> IVL J–V 그래프에 그룹 평균곡선 표시</label>
+        </div>
+      </div>
     </section>
+
+    <div class="section-heading" id="graphsSection">
+      <div><h2>Optical–Electrical Curves</h2><p>선택한 샘플의 J–V–L 및 효율 특성</p></div>
+    </div>
 
     <div class="figure-buttons">
       <button onclick="savePlot('plot1', 'OLED_JVL.png')">J–V–L 그림 저장</button>
@@ -714,6 +1307,114 @@
       </div>
     </div>
 
+    <div class="section-heading" id="statisticsSection">
+      <div>
+        <h2>Grouped Statistics</h2>
+        <p>업로드된 IVL 데이터의 측정값 목록에서 조건을 고르세요. 드롭다운과 슬라이더는 서로 연동되며 결과는 즉시 갱신됩니다.</p>
+      </div>
+    </div>
+
+    <div class="stats-controls">
+      <div class="target-selector-card">
+        <label for="statVoltageSelect">Voltage target</label>
+        <div class="target-selector-head">
+          <select id="statVoltageSelect" onchange="selectStatisticsTarget('voltage')"><option value="">IVL 업로드 필요</option></select>
+          <span id="statVoltageValue" class="target-selected-value">– V</span>
+        </div>
+        <input id="statVoltageRange" type="range" min="0" max="0" step="1" value="0" disabled oninput="slideStatisticsTarget('voltage')" aria-label="Voltage target slider">
+        <input id="statVoltages" type="hidden" value="">
+      </div>
+      <div class="target-selector-card">
+        <label for="statCurrentSelect">Current density target</label>
+        <div class="target-selector-head">
+          <select id="statCurrentSelect" onchange="selectStatisticsTarget('current')"><option value="">IVL 업로드 필요</option></select>
+          <span id="statCurrentValue" class="target-selected-value">– mA/cm²</span>
+        </div>
+        <input id="statCurrentRange" type="range" min="0" max="0" step="1" value="0" disabled oninput="slideStatisticsTarget('current')" aria-label="Current density target slider">
+        <input id="statCurrentDensities" type="hidden" value="">
+      </div>
+      <div class="target-selector-card">
+        <label for="statLuminanceSelect">Luminance target</label>
+        <div class="target-selector-head">
+          <select id="statLuminanceSelect" onchange="selectStatisticsTarget('luminance')"><option value="">IVL 업로드 필요</option></select>
+          <span id="statLuminanceValue" class="target-selected-value">– cd/m²</span>
+        </div>
+        <input id="statLuminanceRange" type="range" min="0" max="0" step="1" value="0" disabled oninput="slideStatisticsTarget('luminance')" aria-label="Luminance target slider">
+        <input id="statLuminances" type="hidden" value="">
+      </div>
+    </div>
+
+    <div class="stats-visual-toolbar">
+      <div class="field">
+        <label for="statsDistributionMode">통계 그래프 분포 방식</label>
+        <select id="statsDistributionMode" onchange="drawStatisticsPlots()">
+          <option value="kde">Gaussian KDE (권장)</option>
+          <option value="gaussian">Gaussian fit (Mean·SD)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="statsRangeBarMode">평균 범위 바</label>
+        <select id="statsRangeBarMode" onchange="drawStatisticsPlots()">
+          <option value="minmax">최소–최대</option>
+          <option value="sd">평균 ± SD</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="statsBandwidthScale">분포곡선 폭: <span id="statsBandwidthLabel">1.0</span></label>
+        <input id="statsBandwidthScale" type="range" min="0.4" max="2" step="0.1" value="1" oninput="updateStatsBandwidthLabel(); drawStatisticsPlots();">
+      </div>
+      <div class="inline-checks" style="grid-column:1/-1;margin:0;">
+        <label><input id="statsShowDistribution" type="checkbox" checked onchange="drawStatisticsPlots()"> 가우시안 분포선</label>
+        <label><input id="statsShowBox" type="checkbox" checked onchange="drawStatisticsPlots()"> 박스</label>
+        <label><input id="statsShowPoints" type="checkbox" checked onchange="drawStatisticsPlots()"> 개별 샘플값</label>
+      </div>
+      <div id="statsPlotStatus" class="notice" style="grid-column:1/-1;">IVL 데이터를 업로드하면 표와 동일한 개별값으로 통계 그래프를 생성합니다.</div>
+    </div>
+
+    <div class="stats-grid">
+      <article class="stats-card">
+        <h3>Voltage → Current Density</h3>
+        <p>각 목표 전압에서 샘플별 current density를 보간한 뒤 그룹 통계를 계산합니다.</p>
+        <div class="stats-target-row">
+          <span id="statsVoltagePlotLabel" class="notice">선택 전압: –</span>
+          <button class="action" onclick="savePlot('plot6', 'Stats_Voltage_to_Current.png')">그림 저장</button>
+        </div>
+        <div id="plot6" class="stats-plot"></div>
+        <div class="table-label">All target statistics</div>
+        <div id="tableVoltageCurrent" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
+      </article>
+
+      <article class="stats-card">
+        <h3>Current Density → EQE</h3>
+        <p>각 목표 current density에서 EQE를 보간하여 그룹별 Mean, SD, Min–Max를 계산합니다.</p>
+        <div class="stats-target-row">
+          <span id="statsCurrentPlotLabel" class="notice">선택 J: –</span>
+          <button class="action" onclick="savePlot('plot7', 'Stats_Current_to_EQE.png')">그림 저장</button>
+        </div>
+        <div id="plot7" class="stats-plot"></div>
+        <div class="table-label">All target statistics</div>
+        <div id="tableCurrentEqe" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
+      </article>
+
+      <article class="stats-card">
+        <h3>Maximum Luminance</h3>
+        <p>각 샘플의 최대 luminance를 먼저 산출한 뒤 그룹 단위로 요약합니다.</p>
+        <div class="stats-target-row">
+          <span class="notice">샘플별 L<sub>max</sub>를 직접 비교합니다.</span>
+          <button class="action" onclick="savePlot('plot8', 'Stats_Maximum_Luminance.png')">그림 저장</button>
+        </div>
+        <div id="plot8" class="stats-plot"></div>
+        <div class="table-label">Maximum luminance statistics</div>
+        <div id="tableMaxLuminance" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
+      </article>
+
+      <article class="stats-card">
+        <h3>Luminance → EQE</h3>
+        <p>각 목표 luminance에서 EQE를 보간하여 그룹별 분포와 편차를 확인합니다.</p>
+        <div id="tableLuminanceEqe" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
+      </article>
+    </div>
+
     <div class="bottom-tools">
       <div class="tool-card">
         <div class="icon">╂</div>
@@ -733,6 +1434,114 @@
         </div>
       </div>
     </div>
+
+    <div class="section-heading" id="ivAnalysisSection">
+      <div>
+        <h2>Standalone J–V Group Analysis</h2>
+        <p>상단의 J–V 전용 ZIP에서 V/J 데이터만 읽으며 IVL 분석 선택 상태와 독립적으로 동작합니다.</p>
+      </div>
+      <span id="jvSectionFileStatus" class="notice">J–V ZIP을 먼저 업로드해주세요.</span>
+    </div>
+
+    <section class="iv-card">
+      <div class="jv-workspace">
+        <aside class="jv-sample-panel">
+          <h3>J–V 샘플 및 그룹</h3>
+          <div class="notice">복수 선택 후 이동·그룹 지정을 사용할 수 있습니다. 이 목록은 IVL 샘플 목록과 별개입니다.</div>
+          <div id="jvSampleList" class="sample-list"></div>
+          <div class="jv-button-grid">
+            <button onclick="moveJvSamples('up')">▲ 한 칸 위</button>
+            <button onclick="moveJvSamples('down')">▼ 한 칸 아래</button>
+            <button onclick="moveJvSamples('top')">⏫ 맨 위</button>
+            <button onclick="moveJvSamples('bottom')">⏬ 맨 아래</button>
+            <button onclick="selectAllJvSamples()">전체 선택</button>
+            <button onclick="clearAllJvSamples()">전체 해제</button>
+          </div>
+
+          <div class="field" style="margin-top:12px;">
+            <label for="jvGroupName">그룹명</label>
+            <input id="jvGroupName" list="jvGroupNameList" placeholder="예: Reference, DBR">
+            <datalist id="jvGroupNameList"></datalist>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label for="jvGroupColor">그룹 색상</label>
+            <input id="jvGroupColor" type="color" value="#4d4d4d">
+          </div>
+          <div class="jv-button-grid" style="margin-top:8px;">
+            <button onclick="assignSelectedJvGroup()">그룹 지정</button>
+            <button onclick="ungroupSelectedJvSamples()">그룹 해제</button>
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <label for="jvGroupPicker">기존 그룹</label>
+            <select id="jvGroupPicker"><option value="">그룹을 선택하세요</option></select>
+          </div>
+          <div class="jv-button-grid" style="margin-top:8px;">
+            <button onclick="selectWholeJvGroup()">그룹 전체 선택</button>
+            <button onclick="sortJvSamplesByGroup()">그룹별 정렬</button>
+          </div>
+          <div id="jvSelectionStatus" class="selection-status">J–V ZIP을 업로드해주세요.</div>
+          <button class="action filled" style="width:100%;" onclick="exportJvExcel()">J–V Excel 추출</button>
+        </aside>
+
+        <div class="jv-controls-panel">
+          <div class="iv-controls">
+            <div class="field">
+              <label for="ivVoltageSelect">측정 전압 목록</label>
+              <select id="ivVoltageSelect" onchange="syncIvVoltageFromSelect()"><option value="">-</option></select>
+            </div>
+            <div class="field">
+              <label for="ivVoltageInput">직접 입력 전압 (V)</label>
+              <input id="ivVoltageInput" type="number" value="3" step="0.1" oninput="drawStandaloneJv()">
+            </div>
+            <div class="field">
+              <label for="distributionMode">분포 방식</label>
+              <select id="distributionMode" onchange="drawJvStatistics()">
+                <option value="kde">Gaussian KDE (권장)</option>
+                <option value="gaussian">Gaussian fit (Mean·SD)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bandwidthScale">분포곡선 폭</label>
+              <input id="bandwidthScale" type="range" min="0.4" max="2" step="0.1" value="1" oninput="updateBandwidthLabel(); drawJvStatistics();">
+              <span id="bandwidthLabel" style="font-size:11px;color:#777;">1.0</span>
+            </div>
+            <div class="field">
+              <label for="rangeBarMode">범위 바</label>
+              <select id="rangeBarMode" onchange="drawJvStatistics()">
+                <option value="minmax">최소–최대</option>
+                <option value="sd">평균 ± SD</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field compact"><label for="jvXMin">X Min (V)</label><input id="jvXMin" placeholder="Auto" oninput="drawJvCurves()"></div>
+            <div class="field compact"><label for="jvXMax">X Max (V)</label><input id="jvXMax" placeholder="Auto" oninput="drawJvCurves()"></div>
+            <div class="field compact"><label for="jvYMin">Y Min (J)</label><input id="jvYMin" placeholder="Auto" oninput="drawJvCurves()"></div>
+            <div class="field compact"><label for="jvYMax">Y Max (J)</label><input id="jvYMax" placeholder="Auto" oninput="drawJvCurves()"></div>
+          </div>
+          <div class="inline-checks">
+            <label><input id="showDistribution" type="checkbox" checked onchange="drawJvStatistics()"> 가우시안 분포선</label>
+            <label><input id="showBox" type="checkbox" checked onchange="drawJvStatistics()"> 박스</label>
+            <label><input id="showPoints" type="checkbox" checked onchange="drawJvStatistics()"> 개별 샘플값</label>
+            <label><input id="jvShowGroupMean" type="checkbox" checked onchange="drawJvCurves()"> 그룹 평균곡선</label>
+            <label><input id="jvLogY" type="checkbox" onchange="drawJvCurves()"> Log J</label>
+          </div>
+          <div class="jv-actions">
+            <button class="action" onclick="resetJvScale()">축 범위 초기화</button>
+            <button class="action" onclick="savePlot('plot4', 'OLED_JV_Curves.png')">J–V 곡선 저장</button>
+            <button class="action" onclick="savePlot('plot5', 'OLED_JV_Statistics.png')">통계 그림 저장</button>
+            <button class="action filled" onclick="exportJvExcel()">J–V 분석 Excel 저장</button>
+          </div>
+
+          <div class="jv-chart-grid">
+            <article class="jv-chart-card"><h3>J–V Curves</h3><div id="plot4"></div></article>
+            <article class="jv-chart-card"><h3>Selected Voltage Statistics</h3><div id="plot5"></div></article>
+          </div>
+          <div id="ivStatsTable" class="table-wrap"><div class="empty-state">J–V ZIP을 업로드하고 그룹을 지정해주세요.</div></div>
+        </div>
+      </div>
+    </section>
 
     <footer>© 2025 made by Kyo-Cheol Kang. All rights reserved.</footer>
   </main>
@@ -760,19 +1569,67 @@
 </div>
 
 <script>
-  const colors = ['#000000', '#00A852', '#E41A1C', '#377EB8', '#984EA3', '#FF7F00', '#A65628', '#F781BF'];
-  const markers = ['triangle-up', 'circle', 'square', 'diamond', 'triangle-down', 'pentagon', 'star', 'hexagon'];
+  const colors = [
+    '#4D4D4D', '#2878D0', '#00A852', '#E41A1C', '#984EA3',
+    '#FF7F00', '#A65628', '#F781BF', '#17BECF', '#BCBD22'
+  ];
+  const markers = [
+    'circle', 'square', 'diamond', 'triangle-up', 'triangle-down',
+    'cross', 'x', 'pentagon', 'hexagon', 'triangle-left', 'triangle-right', 'star'
+  ];
 
   let masterData = {};
   let sampleOrder = [];
   let selectedSamples = [];
   let focusedSample = null;
+  let sampleGroups = {};
+  let groupColors = {};
+  let jvMasterData = {};
+  let jvSampleOrder = [];
+  let jvSelectedSamples = [];
+  let jvSampleGroups = {};
+  let jvGroupColors = {};
+  let statisticsCache = {
+    voltageCurrent: [],
+    currentEqe: [],
+    maxLuminance: [],
+    luminanceEqe: [],
+    individual: []
+  };
+  const statisticsTargetOptions = { voltage: [], current: [], luminance: [] };
+  const statisticsTargetConfig = {
+    voltage: { dataKey: 'V', pairedKey: 'J', selectId: 'statVoltageSelect', rangeId: 'statVoltageRange', valueId: 'statVoltageValue', hiddenId: 'statVoltages', unit: 'V', preferred: 3 },
+    current: { dataKey: 'J', pairedKey: 'EQE', selectId: 'statCurrentSelect', rangeId: 'statCurrentRange', valueId: 'statCurrentValue', hiddenId: 'statCurrentDensities', unit: 'mA/cm²', preferred: 10 },
+    luminance: { dataKey: 'L', pairedKey: 'EQE', selectId: 'statLuminanceSelect', rangeId: 'statLuminanceRange', valueId: 'statLuminanceValue', hiddenId: 'statLuminances', unit: 'cd/m²', preferred: 300 }
+  };
 
   const fileInput = document.getElementById('fileInput');
   fileInput.addEventListener('change', handleZipUpload);
+  const jvFileInput = document.getElementById('jvFileInput');
+  jvFileInput.addEventListener('change', handleJvZipUpload);
+  document.getElementById('groupName').addEventListener('input', event => {
+    const group = event.target.value.trim();
+    if (groupColors[group]) document.getElementById('groupColor').value = groupColors[group];
+  });
+  document.getElementById('groupPicker').addEventListener('change', event => {
+    const group = event.target.value;
+    if (groupColors[group]) document.getElementById('groupColor').value = groupColors[group];
+  });
+  document.getElementById('jvGroupName').addEventListener('input', event => {
+    const group = event.target.value.trim();
+    if (jvGroupColors[group]) document.getElementById('jvGroupColor').value = jvGroupColors[group];
+  });
+  document.getElementById('jvGroupPicker').addEventListener('change', event => {
+    const group = event.target.value;
+    if (jvGroupColors[group]) document.getElementById('jvGroupColor').value = jvGroupColors[group];
+  });
 
   function pickFile() {
     fileInput.click();
+  }
+
+  function pickJvFile() {
+    jvFileInput.click();
   }
 
   function normHeader(x) {
@@ -792,10 +1649,56 @@
     const keysNorm = keywords.map(normHeader);
 
     for (let i = 0; i < colsNorm.length; i++) {
-      if (keysNorm.some(k => colsNorm[i].includes(k))) return i;
+      if (keysNorm.some(k => colsNorm[i] === k)) return i;
+    }
+
+    for (let i = 0; i < colsNorm.length; i++) {
+      if (keysNorm.some(k => k.length > 1 && colsNorm[i].includes(k))) return i;
     }
 
     return -1;
+  }
+
+  function getIvlColumnIndices(header) {
+    return {
+      v: getIdx(header, ['V', 'VOLT', 'VOLTAGE']),
+      j: getIdx(header, ['J', 'J(MA/CM2)', 'CURRENTDENSITY', 'MA/CM2']),
+      ce: getIdx(header, ['CE', 'CD/A', 'CURRENTEFFICIENCY', 'CURRENTEFF']),
+      pe: getIdx(header, ['PE', 'LM/W', 'POWEREFFICIENCY', 'POWEREFF']),
+      l: getIdx(header, ['CD/M2', 'LUMINANCE', 'L']),
+      eqe: getIdx(header, ['EQE', 'EXTERNALEFFICIENCY', '양자효율'])
+    };
+  }
+
+  function findIvlTable(workbook) {
+    const preferred = workbook.SheetNames.filter(name => /IVL|JVL|^IV$|^JV$/i.test(name.trim()));
+    const sheetNames = [...preferred, ...workbook.SheetNames.filter(name => !preferred.includes(name))];
+    let best = null;
+
+    sheetNames.forEach((sheetName, sheetRank) => {
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+        header: 1,
+        raw: true,
+        defval: null
+      });
+      const scanLimit = Math.min(rows.length, 40);
+      for (let headerRow = 0; headerRow < scanLimit; headerRow++) {
+        const header = rows[headerRow] || [];
+        const indices = getIvlColumnIndices(header);
+        const score = Object.values(indices).filter(index => index >= 0).length;
+        const candidate = { sheetName, rows, headerRow, indices, score, sheetRank };
+        if (!best || score > best.score || (score === best.score && sheetRank < best.sheetRank)) {
+          best = candidate;
+        }
+      }
+    });
+
+    if (!best) return null;
+    if (best.score < 6 && (best.rows[best.headerRow] || []).length >= 15) {
+      best.indices = { v: 1, j: 3, ce: 4, pe: 5, l: 6, eqe: 14 };
+      best.score = 6;
+    }
+    return best.score === 6 ? best : null;
   }
 
   function toNum(v) {
@@ -822,6 +1725,10 @@
     if (el) el.innerHTML = value;
   }
 
+  function scrollToSection(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function handleZipUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -833,6 +1740,8 @@
     masterData = {};
     sampleOrder = [];
     selectedSamples = [];
+    sampleGroups = {};
+    groupColors = {};
 
     try {
       const zip = await JSZip.loadAsync(file);
@@ -850,58 +1759,21 @@
           const buf = await entry.async('arraybuffer');
           const wb = XLSX.read(buf, { type: 'array' });
 
-          const targetSheet =
-            wb.SheetNames.find(s => /IVL|JVL|JV/i.test(s)) ||
-            wb.SheetNames[0];
+          const table = findIvlTable(wb);
+          if (!table) continue;
+          const idx = table.indices;
+          const body = table.rows.slice(table.headerRow + 1);
 
-          const ws = wb.Sheets[targetSheet];
-
-          const rows = XLSX.utils.sheet_to_json(ws, {
-            header: 1,
-            raw: true,
-            defval: null
-          });
-
-          if (rows.length < 2) continue;
-
-          const header = rows[0];
-          const body = rows.slice(1);
-
-          let idx = {
-            v: getIdx(header, ['V', 'VOLT']),
-            j: getIdx(header, ['J', 'MA/CM2']),
-            ce: getIdx(header, ['CD/A', 'CURRENTEFF']),
-            pe: getIdx(header, ['LM/W', 'POWEREFF']),
-            l: getIdx(header, ['CD/M2', 'LUMINANCE']),
-            eqe: getIdx(header, ['EQE', '양자효율'])
-          };
-
-          if (Object.values(idx).some(x => x < 0) && header.length >= 15) {
-            idx = {
-              v: 1,
-              j: 3,
-              ce: 4,
-              pe: 5,
-              l: 6,
-              eqe: 14
-            };
-          }
-
-          if (
-            idx.v < 0 ||
-            idx.j < 0 ||
-            idx.l < 0 ||
-            idx.ce < 0 ||
-            idx.pe < 0 ||
-            idx.eqe < 0
-          ) {
-            continue;
-          }
-
-          const label = entry.name
+          let label = entry.name
             .replace(/\.(xls|xlsx)$/i, '')
             .replaceAll('/', '_')
             .replaceAll('\\', '_');
+
+          const originalLabel = label;
+          let duplicateIndex = 2;
+          while (masterData[label]) {
+            label = `${originalLabel}_${duplicateIndex++}`;
+          }
 
           masterData[label] = {
             V: colToNumbers(body, idx.v),
@@ -913,6 +1785,7 @@
           };
 
           sampleOrder.push(label);
+          sampleGroups[label] = null;
         } catch (e) {
           console.warn('skip:', entry.name, e);
         }
@@ -922,14 +1795,101 @@
       focusedSample = selectedSamples[0] || null;
 
       updateSampleSelect();
+      refreshGroupControls();
       updateSummary();
       drawPlots();
+      populateStatisticsTargetControls();
+      updateAllStatistics();
       updateRecent(file.name);
 
       setHTML('sumStatus', '<span class="ok">● Analysis Complete</span>');
     } catch (e) {
       alert('ZIP 분석 실패: ' + e.message);
       setText('sumStatus', 'Error');
+    }
+  }
+
+  async function handleJvZipUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    setText('selectedJvFile', file.name);
+    setText('jvSectionFileStatus', 'J–V ZIP 분석 중...');
+    jvMasterData = {};
+    jvSampleOrder = [];
+    jvSelectedSamples = [];
+    jvSampleGroups = {};
+    jvGroupColors = {};
+
+    try {
+      const zip = await JSZip.loadAsync(file);
+      const entries = Object.values(zip.files).filter(entry => {
+        const name = entry.name.toLowerCase();
+        return !entry.dir &&
+          (name.endsWith('.xls') || name.endsWith('.xlsx')) &&
+          !baseName(entry.name).startsWith('~$') &&
+          !name.includes('__macosx');
+      });
+
+      for (const entry of entries) {
+        try {
+          const buffer = await entry.async('arraybuffer');
+          const workbook = XLSX.read(buffer, { type: 'array' });
+          const targetSheet =
+            workbook.SheetNames.find(name => /^(IV|JV)$/i.test(name.trim())) ||
+            workbook.SheetNames.find(name => /IV|JV/i.test(name)) ||
+            workbook.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[targetSheet], {
+            header: 1,
+            raw: true,
+            defval: null
+          });
+          if (rows.length < 2) continue;
+
+          const header = rows[0];
+          const body = rows.slice(1);
+          let vIndex = getIdx(header, ['V', 'VOLT', 'VOLTAGE']);
+          let jIndex = getIdx(header, ['J', 'J(MA/CM2)', 'CURRENTDENSITY', 'MA/CM2']);
+          if ((vIndex < 0 || jIndex < 0) && header.length >= 4) {
+            vIndex = 1;
+            jIndex = 3;
+          }
+          if (vIndex < 0 || jIndex < 0) continue;
+
+          const voltage = colToNumbers(body, vIndex);
+          const currentDensity = colToNumbers(body, jIndex);
+          if (!finitePairs(voltage, currentDensity).length) continue;
+
+          let label = entry.name
+            .replace(/\.(xls|xlsx)$/i, '')
+            .replaceAll('/', '_')
+            .replaceAll('\\', '_');
+          const originalLabel = label;
+          let duplicateIndex = 2;
+          while (jvMasterData[label]) label = `${originalLabel}_${duplicateIndex++}`;
+
+          jvMasterData[label] = { V: voltage, J: currentDensity };
+          jvSampleOrder.push(label);
+          jvSampleGroups[label] = null;
+        } catch (error) {
+          console.warn('J–V skip:', entry.name, error);
+        }
+      }
+
+      if (!jvSampleOrder.length) {
+        throw new Error('V와 J 컬럼을 가진 유효한 Excel 파일을 찾지 못했습니다.');
+      }
+
+      jvSelectedSamples = [...jvSampleOrder];
+      updateJvSampleList();
+      refreshJvGroupControls();
+      populateVoltageControls();
+      drawStandaloneJv();
+      setText('jvSectionFileStatus', `${file.name} · ${jvSampleOrder.length} samples`);
+      scrollToSection('ivAnalysisSection');
+    } catch (error) {
+      alert('J–V ZIP 분석 실패: ' + error.message);
+      setText('jvSectionFileStatus', 'J–V 분석 오류');
     }
   }
 
@@ -991,7 +1951,41 @@
     }
   }
 
+  function sampleStyle(sample, fallbackIndex = 0) {
+    const group = sampleGroups[sample];
+    if (!group) {
+      return {
+        color: colors[fallbackIndex % colors.length],
+        marker: markers[fallbackIndex % markers.length]
+      };
+    }
+
+    const members = sampleOrder.filter(name => sampleGroups[name] === group);
+    const memberIndex = Math.max(0, members.indexOf(sample));
+    return {
+      color: groupColors[group] || colors[fallbackIndex % colors.length],
+      marker: markers[memberIndex % markers.length]
+    };
+  }
+
+  function jvSampleStyle(sample, fallbackIndex = 0) {
+    const group = jvSampleGroups[sample];
+    if (!group) {
+      return {
+        color: colors[fallbackIndex % colors.length],
+        marker: markers[fallbackIndex % markers.length]
+      };
+    }
+    const members = jvSampleOrder.filter(name => jvSampleGroups[name] === group);
+    const memberIndex = Math.max(0, members.indexOf(sample));
+    return {
+      color: jvGroupColors[group] || colors[fallbackIndex % colors.length],
+      marker: markers[memberIndex % markers.length]
+    };
+  }
+
   function makeTrace(x, y, name, i, yaxis = 'y', mode = 'lines+markers', showlegend = true) {
+    const style = sampleStyle(name, i);
     return {
       x,
       y,
@@ -1002,14 +1996,14 @@
       legendgroup: name,
       line: {
         width: 2.4,
-        color: colors[i % colors.length]
+        color: style.color
       },
       marker: {
-        symbol: markers[i % markers.length],
+        symbol: style.marker,
         size: 6,
         color: 'white',
         line: {
-          color: colors[i % colors.length],
+          color: style.color,
           width: 1.7
         }
       },
@@ -1092,10 +2086,13 @@
     savePlot('plot1', 'OLED_JVL.png');
     setTimeout(() => savePlot('plot2', 'OLED_CEPE.png'), 500);
     setTimeout(() => savePlot('plot3', 'OLED_EQE.png'), 1000);
+    setTimeout(() => savePlot('plot6', 'Stats_Voltage_to_Current.png'), 1500);
+    setTimeout(() => savePlot('plot7', 'Stats_Current_to_EQE.png'), 2000);
+    setTimeout(() => savePlot('plot8', 'Stats_Maximum_Luminance.png'), 2500);
   }
 
   function resizeAllPlots() {
-    ['plot1', 'plot2', 'plot3'].forEach(id => {
+    ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.data) {
         Plotly.Plots.resize(el);
@@ -1104,6 +2101,71 @@
   }
 
   window.addEventListener('resize', resizeAllPlots);
+
+  function finitePairs(xValues, yValues) {
+    const pairs = [];
+    const length = Math.min(xValues?.length || 0, yValues?.length || 0);
+    for (let i = 0; i < length; i++) {
+      const x = Number(xValues[i]);
+      const y = Number(yValues[i]);
+      if (Number.isFinite(x) && Number.isFinite(y)) pairs.push([x, y]);
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+
+    const merged = [];
+    for (const [x, y] of pairs) {
+      const last = merged[merged.length - 1];
+      if (last && Math.abs(last.x - x) < 1e-12) {
+        last.values.push(y);
+      } else {
+        merged.push({ x, values: [y] });
+      }
+    }
+    return merged.map(item => [
+      item.x,
+      item.values.reduce((sum, value) => sum + value, 0) / item.values.length
+    ]);
+  }
+
+  function interpolateSeries(xValues, yValues, target) {
+    const pairs = finitePairs(xValues, yValues);
+    if (!pairs.length || !Number.isFinite(target)) return NaN;
+    if (target < pairs[0][0] || target > pairs[pairs.length - 1][0]) return NaN;
+
+    for (let i = 0; i < pairs.length; i++) {
+      if (Math.abs(pairs[i][0] - target) < 1e-12) return pairs[i][1];
+      if (pairs[i][0] > target && i > 0) {
+        const [x0, y0] = pairs[i - 1];
+        const [x1, y1] = pairs[i];
+        if (x1 === x0) return (y0 + y1) / 2;
+        return y0 + (target - x0) * (y1 - y0) / (x1 - x0);
+      }
+    }
+    return pairs[pairs.length - 1][1];
+  }
+
+  function groupMeanCurve(members, xKey, yKey) {
+    const xSet = new Set();
+    members.forEach(sample => {
+      (masterData[sample]?.[xKey] || []).forEach(value => {
+        const number = Number(value);
+        if (Number.isFinite(number)) xSet.add(number);
+      });
+    });
+
+    const x = [];
+    const y = [];
+    [...xSet].sort((a, b) => a - b).forEach(target => {
+      const values = members.map(sample =>
+        interpolateSeries(masterData[sample][xKey], masterData[sample][yKey], target)
+      );
+      if (values.length && values.every(Number.isFinite)) {
+        x.push(target);
+        y.push(values.reduce((sum, value) => sum + value, 0) / values.length);
+      }
+    });
+    return { x, y };
+  }
 
   function drawPlots() {
     const selected = selectedSamples.filter(s => masterData[s]);
@@ -1133,6 +2195,26 @@
 
       traces3.push(makeTrace(d.J, d.EQE, s, i, 'y', 'lines+markers', true));
     });
+
+    if (document.getElementById('ivlShowGroupMean')?.checked) {
+      const groups = [...new Set(selected.map(sample => sampleGroups[sample]).filter(Boolean))];
+      groups.forEach(group => {
+        const members = selected.filter(sample => sampleGroups[sample] === group);
+        if (members.length < 2) return;
+        const meanCurve = groupMeanCurve(members, 'V', 'J');
+        if (!meanCurve.x.length) return;
+        traces1.push({
+          x: meanCurve.x,
+          y: meanCurve.y,
+          name: `${group} mean`,
+          mode: 'lines',
+          legendgroup: group,
+          line: { color: groupColors[group], width: 5 },
+          opacity: 0.35,
+          hovertemplate: `${group} mean<br>V=%{x:.4g}<br>J=%{y:.4g}<extra></extra>`
+        });
+      });
+    }
 
     const layout1 = baseLayout('Voltage (V)', 'Current Density (mA/cm²)');
 
@@ -1216,17 +2298,31 @@
 
     sampleOrder.forEach(s => {
       const item = document.createElement('div');
-
-      item.className =
-        'sample-item' +
-        (selectedSamples.includes(s) ? ' selected' : '');
-
-      item.textContent = s;
+      item.className = 'sample-item' + (selectedSamples.includes(s) ? ' selected' : '');
       item.title = s;
       item.onclick = () => toggleSample(s);
 
+      const name = document.createElement('span');
+      name.className = 'sample-name';
+      name.textContent = s;
+      item.appendChild(name);
+
+      const group = sampleGroups[s];
+      if (group) {
+        const badge = document.createElement('span');
+        badge.className = 'group-badge';
+        badge.textContent = group;
+        badge.style.background = groupColors[group] || '#777';
+        item.appendChild(badge);
+      }
+
       box.appendChild(item);
     });
+
+    setText(
+      'selectionStatus',
+      `${sampleOrder.length}개 중 ${selectedSamples.length}개 선택 · ${Object.keys(groupColors).length}개 그룹`
+    );
   }
 
   function toggleSample(name) {
@@ -1241,6 +2337,7 @@
 
     updateSampleSelect();
     drawPlots();
+    updateAllStatistics();
   }
 
   function selectAllSamples() {
@@ -1249,6 +2346,7 @@
 
     updateSampleSelect();
     drawPlots();
+    updateAllStatistics();
   }
 
   function clearAllSamples() {
@@ -1257,32 +2355,1177 @@
 
     updateSampleSelect();
     drawPlots();
+    updateAllStatistics();
   }
 
-  function moveSample(direction) {
-    const name =
-      focusedSample ||
-      (selectedSamples.length === 1 ? selectedSamples[0] : null);
-
-    if (!name) {
-      alert('정렬할 샘플을 하나 클릭해주세요.');
+  function moveSamples(action) {
+    const selectedSet = new Set(selectedSamples);
+    if (!selectedSet.size) {
+      setText('selectionStatus', '이동할 샘플을 먼저 선택해주세요.');
       return;
     }
 
-    const idx = sampleOrder.indexOf(name);
-    const newIdx = idx + direction;
+    const moved = [...sampleOrder];
+    if (action === 'up') {
+      for (let i = 1; i < moved.length; i++) {
+        if (selectedSet.has(moved[i]) && !selectedSet.has(moved[i - 1])) {
+          [moved[i - 1], moved[i]] = [moved[i], moved[i - 1]];
+        }
+      }
+    } else if (action === 'down') {
+      for (let i = moved.length - 2; i >= 0; i--) {
+        if (selectedSet.has(moved[i]) && !selectedSet.has(moved[i + 1])) {
+          [moved[i], moved[i + 1]] = [moved[i + 1], moved[i]];
+        }
+      }
+    } else if (action === 'top') {
+      sampleOrder = [
+        ...moved.filter(sample => selectedSet.has(sample)),
+        ...moved.filter(sample => !selectedSet.has(sample))
+      ];
+    } else if (action === 'bottom') {
+      sampleOrder = [
+        ...moved.filter(sample => !selectedSet.has(sample)),
+        ...moved.filter(sample => selectedSet.has(sample))
+      ];
+    }
 
-    if (newIdx < 0 || newIdx >= sampleOrder.length) return;
-
-    [sampleOrder[idx], sampleOrder[newIdx]] =
-      [sampleOrder[newIdx], sampleOrder[idx]];
-
-    selectedSamples = selectedSamples.sort(
-      (a, b) => sampleOrder.indexOf(a) - sampleOrder.indexOf(b)
-    );
+    if (action === 'up' || action === 'down') sampleOrder = moved;
+    selectedSamples = sampleOrder.filter(sample => selectedSet.has(sample));
 
     updateSampleSelect();
     drawPlots();
+  }
+
+  function nextGroupColor() {
+    return colors[Object.keys(groupColors).length % colors.length];
+  }
+
+  function refreshGroupControls() {
+    const groups = Object.keys(groupColors);
+    const picker = document.getElementById('groupPicker');
+    const list = document.getElementById('groupNameList');
+    if (picker) {
+      const previous = picker.value;
+      picker.innerHTML = '<option value="">그룹을 선택하세요</option>' +
+        groups.map(group => `<option value="${escapeHtml(group)}">${escapeHtml(group)}</option>`).join('');
+      if (groups.includes(previous)) picker.value = previous;
+    }
+    if (list) {
+      list.innerHTML = groups.map(group => `<option value="${escapeHtml(group)}"></option>`).join('');
+    }
+  }
+
+  function assignSelectedGroup() {
+    if (!selectedSamples.length) return alert('그룹을 지정할 샘플을 선택해주세요.');
+    const input = document.getElementById('groupName');
+    const colorInput = document.getElementById('groupColor');
+    const group = input.value.trim() || `Group ${Object.keys(groupColors).length + 1}`;
+    groupColors[group] = colorInput.value || nextGroupColor();
+    selectedSamples.forEach(sample => sampleGroups[sample] = group);
+
+    input.value = '';
+    colorInput.value = nextGroupColor();
+    refreshGroupControls();
+    updateSampleSelect();
+    drawPlots();
+    updateAllStatistics();
+  }
+
+  function ungroupSelectedSamples() {
+    selectedSamples.forEach(sample => sampleGroups[sample] = null);
+    const active = new Set(Object.values(sampleGroups).filter(Boolean));
+    Object.keys(groupColors).forEach(group => {
+      if (!active.has(group)) delete groupColors[group];
+    });
+    document.getElementById('groupColor').value = nextGroupColor();
+    refreshGroupControls();
+    updateSampleSelect();
+    drawPlots();
+    updateAllStatistics();
+  }
+
+  function selectWholeGroup() {
+    const group = document.getElementById('groupPicker').value;
+    if (!group) return alert('선택할 그룹을 지정해주세요.');
+    selectedSamples = sampleOrder.filter(sample => sampleGroups[sample] === group);
+    focusedSample = selectedSamples[0] || null;
+    updateSampleSelect();
+    drawPlots();
+    updateAllStatistics();
+  }
+
+  function sortSamplesByGroup() {
+    const selectedSet = new Set(selectedSamples);
+    const grouped = Object.keys(groupColors).flatMap(group =>
+      sampleOrder.filter(sample => sampleGroups[sample] === group)
+    );
+    const ungrouped = sampleOrder.filter(sample => !sampleGroups[sample]);
+    sampleOrder = [...grouped, ...ungrouped];
+    selectedSamples = sampleOrder.filter(sample => selectedSet.has(sample));
+    updateSampleSelect();
+    drawPlots();
+  }
+
+  function updateJvSampleList() {
+    const box = document.getElementById('jvSampleList');
+    if (!box) return;
+    box.innerHTML = '';
+    jvSampleOrder.forEach(sample => {
+      const item = document.createElement('div');
+      item.className = 'sample-item' + (jvSelectedSamples.includes(sample) ? ' selected' : '');
+      item.title = sample;
+      item.onclick = () => toggleJvSample(sample);
+
+      const name = document.createElement('span');
+      name.className = 'sample-name';
+      name.textContent = sample;
+      item.appendChild(name);
+
+      const group = jvSampleGroups[sample];
+      if (group) {
+        const badge = document.createElement('span');
+        badge.className = 'group-badge';
+        badge.textContent = group;
+        badge.style.background = jvGroupColors[group] || '#777';
+        item.appendChild(badge);
+      }
+      box.appendChild(item);
+    });
+    setText(
+      'jvSelectionStatus',
+      `${jvSampleOrder.length}개 중 ${jvSelectedSamples.length}개 선택 · ${Object.keys(jvGroupColors).length}개 그룹`
+    );
+  }
+
+  function toggleJvSample(sample) {
+    if (jvSelectedSamples.includes(sample)) {
+      jvSelectedSamples = jvSelectedSamples.filter(name => name !== sample);
+    } else {
+      jvSelectedSamples.push(sample);
+      jvSelectedSamples.sort((a, b) => jvSampleOrder.indexOf(a) - jvSampleOrder.indexOf(b));
+    }
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function selectAllJvSamples() {
+    jvSelectedSamples = [...jvSampleOrder];
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function clearAllJvSamples() {
+    jvSelectedSamples = [];
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function moveJvSamples(action) {
+    const selectedSet = new Set(jvSelectedSamples);
+    if (!selectedSet.size) return setText('jvSelectionStatus', '이동할 J–V 샘플을 선택해주세요.');
+    const moved = [...jvSampleOrder];
+
+    if (action === 'up') {
+      for (let i = 1; i < moved.length; i++) {
+        if (selectedSet.has(moved[i]) && !selectedSet.has(moved[i - 1])) {
+          [moved[i - 1], moved[i]] = [moved[i], moved[i - 1]];
+        }
+      }
+      jvSampleOrder = moved;
+    } else if (action === 'down') {
+      for (let i = moved.length - 2; i >= 0; i--) {
+        if (selectedSet.has(moved[i]) && !selectedSet.has(moved[i + 1])) {
+          [moved[i], moved[i + 1]] = [moved[i + 1], moved[i]];
+        }
+      }
+      jvSampleOrder = moved;
+    } else if (action === 'top') {
+      jvSampleOrder = [
+        ...moved.filter(sample => selectedSet.has(sample)),
+        ...moved.filter(sample => !selectedSet.has(sample))
+      ];
+    } else if (action === 'bottom') {
+      jvSampleOrder = [
+        ...moved.filter(sample => !selectedSet.has(sample)),
+        ...moved.filter(sample => selectedSet.has(sample))
+      ];
+    }
+
+    jvSelectedSamples = jvSampleOrder.filter(sample => selectedSet.has(sample));
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function nextJvGroupColor() {
+    return colors[Object.keys(jvGroupColors).length % colors.length];
+  }
+
+  function refreshJvGroupControls() {
+    const groups = Object.keys(jvGroupColors);
+    const picker = document.getElementById('jvGroupPicker');
+    const list = document.getElementById('jvGroupNameList');
+    const previous = picker.value;
+    picker.innerHTML = '<option value="">그룹을 선택하세요</option>' +
+      groups.map(group => `<option value="${escapeHtml(group)}">${escapeHtml(group)}</option>`).join('');
+    if (groups.includes(previous)) picker.value = previous;
+    list.innerHTML = groups.map(group => `<option value="${escapeHtml(group)}"></option>`).join('');
+  }
+
+  function assignSelectedJvGroup() {
+    if (!jvSelectedSamples.length) return alert('그룹을 지정할 J–V 샘플을 선택해주세요.');
+    const nameInput = document.getElementById('jvGroupName');
+    const colorInput = document.getElementById('jvGroupColor');
+    const group = nameInput.value.trim() || `Group ${Object.keys(jvGroupColors).length + 1}`;
+    jvGroupColors[group] = colorInput.value || nextJvGroupColor();
+    jvSelectedSamples.forEach(sample => jvSampleGroups[sample] = group);
+    nameInput.value = '';
+    colorInput.value = nextJvGroupColor();
+    refreshJvGroupControls();
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function ungroupSelectedJvSamples() {
+    jvSelectedSamples.forEach(sample => jvSampleGroups[sample] = null);
+    const active = new Set(Object.values(jvSampleGroups).filter(Boolean));
+    Object.keys(jvGroupColors).forEach(group => {
+      if (!active.has(group)) delete jvGroupColors[group];
+    });
+    document.getElementById('jvGroupColor').value = nextJvGroupColor();
+    refreshJvGroupControls();
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function selectWholeJvGroup() {
+    const group = document.getElementById('jvGroupPicker').value;
+    if (!group) return alert('선택할 J–V 그룹을 지정해주세요.');
+    jvSelectedSamples = jvSampleOrder.filter(sample => jvSampleGroups[sample] === group);
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function sortJvSamplesByGroup() {
+    const selectedSet = new Set(jvSelectedSamples);
+    const grouped = Object.keys(jvGroupColors).flatMap(group =>
+      jvSampleOrder.filter(sample => jvSampleGroups[sample] === group)
+    );
+    const ungrouped = jvSampleOrder.filter(sample => !jvSampleGroups[sample]);
+    jvSampleOrder = [...grouped, ...ungrouped];
+    jvSelectedSamples = jvSampleOrder.filter(sample => selectedSet.has(sample));
+    updateJvSampleList();
+    drawStandaloneJv();
+  }
+
+  function jvAnalysisGroups() {
+    const selected = jvSelectedSamples.filter(sample => jvMasterData[sample]);
+    const groups = [];
+    const seen = new Set();
+    selected.forEach((sample, index) => {
+      const assigned = jvSampleGroups[sample];
+      const key = assigned || `__sample__${sample}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      groups.push({
+        key,
+        name: assigned || sample,
+        samples: assigned ? selected.filter(name => jvSampleGroups[name] === assigned) : [sample],
+        color: assigned ? jvGroupColors[assigned] : jvSampleStyle(sample, index).color
+      });
+    });
+    return groups;
+  }
+
+  function jvGroupMeanCurve(members) {
+    const voltageSet = new Set();
+    members.forEach(sample => {
+      (jvMasterData[sample]?.V || []).forEach(value => {
+        const number = Number(value);
+        if (Number.isFinite(number)) voltageSet.add(number);
+      });
+    });
+    const voltage = [];
+    const currentDensity = [];
+    [...voltageSet].sort((a, b) => a - b).forEach(target => {
+      const values = members.map(sample =>
+        interpolateSeries(jvMasterData[sample].V, jvMasterData[sample].J, target)
+      );
+      if (values.length && values.every(Number.isFinite)) {
+        voltage.push(target);
+        currentDensity.push(values.reduce((sum, value) => sum + value, 0) / values.length);
+      }
+    });
+    return { voltage, currentDensity };
+  }
+
+  function drawJvCurves() {
+    const selected = jvSelectedSamples.filter(sample => jvMasterData[sample]);
+    if (!selected.length) {
+      Plotly.purge('plot4');
+      return;
+    }
+    const traces = selected.map((sample, index) => {
+      const style = jvSampleStyle(sample, index);
+      const group = jvSampleGroups[sample];
+      return {
+        type: 'scatter',
+        mode: 'lines+markers',
+        x: jvMasterData[sample].V,
+        y: jvMasterData[sample].J,
+        name: group ? `${group} | ${sample}` : sample,
+        legendgroup: group || sample,
+        line: { color: style.color, width: 2.4 },
+        marker: {
+          symbol: style.marker,
+          size: 7,
+          color: '#fff',
+          line: { color: style.color, width: 1.7 }
+        },
+        connectgaps: false,
+        hovertemplate: `${escapeHtml(sample)}<br>V=%{x:.5g}<br>J=%{y:.5g} mA/cm²<extra></extra>`
+      };
+    });
+
+    if (document.getElementById('jvShowGroupMean').checked) {
+      jvAnalysisGroups().forEach(group => {
+        if (group.samples.length < 2) return;
+        const meanCurve = jvGroupMeanCurve(group.samples);
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          x: meanCurve.voltage,
+          y: meanCurve.currentDensity,
+          name: `${group.name} mean`,
+          line: { color: group.color, width: 5 },
+          opacity: 0.35,
+          hovertemplate: `${escapeHtml(group.name)} mean<br>V=%{x:.5g}<br>J=%{y:.5g}<extra></extra>`
+        });
+      });
+    }
+
+    const layout = baseLayout('Voltage (V)', 'Current Density (mA/cm²)');
+    layout.margin = { l: 85, r: 30, t: 70, b: 75 };
+    layout.legend = { ...layout.legend, y: 1.08, font: { size: 10 } };
+    if (document.getElementById('jvLogY').checked) layout.yaxis.type = 'log';
+    applyRange(layout, 'xaxis', 'jvXMin', 'jvXMax');
+    applyRange(layout, 'yaxis', 'jvYMin', 'jvYMax');
+    const target = Number(document.getElementById('ivVoltageInput').value);
+    if (Number.isFinite(target)) {
+      layout.shapes = [{
+        type: 'line', x0: target, x1: target, y0: 0, y1: 1, yref: 'paper',
+        line: { color: '#777', width: 1.5, dash: 'dot' }
+      }];
+    }
+    Plotly.react('plot4', traces, layout, { responsive: true, displayModeBar: true, scrollZoom: true });
+  }
+
+  function drawStandaloneJv() {
+    drawJvCurves();
+    drawJvStatistics();
+  }
+
+  function resetJvScale() {
+    ['jvXMin', 'jvXMax', 'jvYMin', 'jvYMax'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('jvLogY').checked = false;
+    drawJvCurves();
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  function parseTargetList(id) {
+    const raw = document.getElementById(id)?.value || '';
+    const values = raw
+      .split(/[\s,;]+/)
+      .map(Number)
+      .filter(Number.isFinite);
+    return [...new Set(values)].sort((a, b) => a - b);
+  }
+
+  function formatNumber(value) {
+    if (!Number.isFinite(value)) return '–';
+    const absolute = Math.abs(value);
+    if ((absolute > 0 && absolute < 0.001) || absolute >= 100000) {
+      return value.toExponential(3);
+    }
+    return Number(value.toPrecision(5)).toLocaleString('en-US');
+  }
+
+  function median(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2
+      ? sorted[middle]
+      : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+
+  function descriptiveStats(rawValues) {
+    const values = rawValues.map(Number).filter(Number.isFinite);
+    if (!values.length) return null;
+    const n = values.length;
+    const mean = values.reduce((sum, value) => sum + value, 0) / n;
+    const variance = n > 1
+      ? values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (n - 1)
+      : 0;
+    const sd = Math.sqrt(variance);
+    return {
+      Mean: mean,
+      SD: sd,
+      SEM: sd / Math.sqrt(n),
+      Min: Math.min(...values),
+      Max: Math.max(...values),
+      Median: median(values),
+      N: n
+    };
+  }
+
+  function analysisGroups() {
+    const selected = selectedSamples.filter(sample => masterData[sample]);
+    const result = [];
+    const seen = new Set();
+    selected.forEach((sample, index) => {
+      const assigned = sampleGroups[sample];
+      const key = assigned || `__sample__${sample}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const samples = assigned
+        ? selected.filter(name => sampleGroups[name] === assigned)
+        : [sample];
+      result.push({
+        key,
+        name: assigned || sample,
+        samples,
+        color: assigned ? groupColors[assigned] : sampleStyle(sample, index).color,
+        assigned: Boolean(assigned)
+      });
+    });
+    return result;
+  }
+
+  function interpolationStatistics(targets, xKey, yKey, analysisName) {
+    const groups = analysisGroups();
+    const summaryRows = [];
+    const individualRows = [];
+
+    targets.forEach(target => {
+      groups.forEach(group => {
+        const values = [];
+        group.samples.forEach(sample => {
+          const value = interpolateSeries(masterData[sample][xKey], masterData[sample][yKey], target);
+          if (Number.isFinite(value)) {
+            values.push(value);
+            individualRows.push({
+              Analysis: analysisName,
+              Group: group.name,
+              Sample: sample,
+              Target: target,
+              Value: value
+            });
+          }
+        });
+        const stats = descriptiveStats(values);
+        if (stats) summaryRows.push({ Group: group.name, Target: target, ...stats });
+      });
+    });
+    return { summaryRows, individualRows };
+  }
+
+  function maximumLuminanceStatistics() {
+    const summaryRows = [];
+    const individualRows = [];
+    analysisGroups().forEach(group => {
+      const values = [];
+      group.samples.forEach(sample => {
+        const finite = (masterData[sample].L || []).map(Number).filter(Number.isFinite);
+        if (!finite.length) return;
+        const value = Math.max(...finite);
+        values.push(value);
+        individualRows.push({
+          Analysis: 'Maximum Luminance',
+          Group: group.name,
+          Sample: sample,
+          Target: null,
+          Value: value
+        });
+      });
+      const stats = descriptiveStats(values);
+      if (stats) summaryRows.push({ Group: group.name, ...stats });
+    });
+    return { summaryRows, individualRows };
+  }
+
+  function renderStatsTable(containerId, rows, targetTitle, valueTitle) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    if (!rows.length) {
+      container.innerHTML = '<div class="empty-state">선택된 범위에서 계산 가능한 데이터가 없습니다.</div>';
+      return;
+    }
+
+    const hasTarget = rows.some(row => Object.prototype.hasOwnProperty.call(row, 'Target'));
+    const headers = ['Group'];
+    if (hasTarget) headers.push(targetTitle);
+    headers.push(`Mean ${valueTitle}`, 'SD', 'SEM', 'Min', 'Max', 'Median', 'N');
+
+    const body = rows.map(row => {
+      const cells = [`<td>${escapeHtml(row.Group)}</td>`];
+      if (hasTarget) cells.push(`<td>${formatNumber(row.Target)}</td>`);
+      cells.push(
+        `<td>${formatNumber(row.Mean)}</td>`,
+        `<td>${formatNumber(row.SD)}</td>`,
+        `<td>${formatNumber(row.SEM)}</td>`,
+        `<td>${formatNumber(row.Min)}</td>`,
+        `<td>${formatNumber(row.Max)}</td>`,
+        `<td>${formatNumber(row.Median)}</td>`,
+        `<td>${row.N}</td>`
+      );
+      return `<tr>${cells.join('')}</tr>`;
+    }).join('');
+
+    container.innerHTML = `
+      <table class="data-table">
+        <thead><tr>${headers.map(header => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead>
+        <tbody>${body}</tbody>
+      </table>`;
+  }
+
+  function updateAllStatistics() {
+    const voltageTargets = parseTargetList('statVoltages');
+    const currentTargets = parseTargetList('statCurrentDensities');
+    const luminanceTargets = parseTargetList('statLuminances');
+    updateStatisticsTargetLabels(voltageTargets[0], currentTargets[0]);
+
+    const voltageCurrent = interpolationStatistics(
+      voltageTargets, 'V', 'J', 'Voltage to Current Density'
+    );
+    const currentEqe = interpolationStatistics(
+      currentTargets, 'J', 'EQE', 'Current Density to EQE'
+    );
+    const maxLuminance = maximumLuminanceStatistics();
+    const luminanceEqe = interpolationStatistics(
+      luminanceTargets, 'L', 'EQE', 'Luminance to EQE'
+    );
+
+    statisticsCache = {
+      voltageCurrent: voltageCurrent.summaryRows,
+      currentEqe: currentEqe.summaryRows,
+      maxLuminance: maxLuminance.summaryRows,
+      luminanceEqe: luminanceEqe.summaryRows,
+      individual: [
+        ...voltageCurrent.individualRows,
+        ...currentEqe.individualRows,
+        ...maxLuminance.individualRows,
+        ...luminanceEqe.individualRows
+      ]
+    };
+
+    renderStatsTable('tableVoltageCurrent', statisticsCache.voltageCurrent, 'Voltage (V)', 'J (mA/cm²)');
+    renderStatsTable('tableCurrentEqe', statisticsCache.currentEqe, 'J (mA/cm²)', 'EQE (%)');
+    renderStatsTable('tableMaxLuminance', statisticsCache.maxLuminance, '', 'Lmax (cd/m²)');
+    renderStatsTable('tableLuminanceEqe', statisticsCache.luminanceEqe, 'Luminance (cd/m²)', 'EQE (%)');
+    drawStatisticsPlots();
+  }
+
+  function collectStatisticsTargetCandidates(dataKey, pairedKey) {
+    const values = [];
+    const validRanges = [];
+    Object.values(masterData).forEach(data => {
+      const xValues = data[dataKey] || [];
+      const yValues = data[pairedKey] || [];
+      const length = Math.min(xValues.length, yValues.length);
+      const sampleValues = [];
+      for (let index = 0; index < length; index++) {
+        const x = Number(xValues[index]);
+        const y = Number(yValues[index]);
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          const rounded = Number(x.toPrecision(9));
+          values.push(rounded);
+          sampleValues.push(rounded);
+        }
+      }
+      if (sampleValues.length) validRanges.push([Math.min(...sampleValues), Math.max(...sampleValues)]);
+    });
+    const unique = [...new Set(values)].sort((a, b) => a - b);
+    if (!validRanges.length) return unique;
+    const commonMin = Math.max(...validRanges.map(range => range[0]));
+    const commonMax = Math.min(...validRanges.map(range => range[1]));
+    const common = unique.filter(value => value >= commonMin && value <= commonMax);
+    return common.length ? common : unique;
+  }
+
+  function downsampleStatisticsTargets(values, maximum = 150) {
+    if (values.length <= maximum) return values;
+    const sampled = Array.from({ length: maximum }, (_, index) =>
+      values[Math.round(index * (values.length - 1) / (maximum - 1))]
+    );
+    return [...new Set(sampled)];
+  }
+
+  function setStatisticsTargetIndex(kind, requestedIndex, refresh = true) {
+    const config = statisticsTargetConfig[kind];
+    const values = statisticsTargetOptions[kind] || [];
+    if (!config) return;
+    const select = document.getElementById(config.selectId);
+    const range = document.getElementById(config.rangeId);
+    const hidden = document.getElementById(config.hiddenId);
+    const valueLabel = document.getElementById(config.valueId);
+
+    if (!values.length) {
+      select.value = '';
+      select.disabled = true;
+      range.disabled = true;
+      hidden.value = '';
+      valueLabel.textContent = `– ${config.unit}`;
+      if (refresh) updateAllStatistics();
+      return;
+    }
+
+    const index = Math.max(0, Math.min(values.length - 1, Math.round(Number(requestedIndex) || 0)));
+    const value = values[index];
+    select.disabled = false;
+    range.disabled = false;
+    select.value = String(value);
+    range.value = String(index);
+    hidden.value = String(value);
+    valueLabel.textContent = `${formatNumber(value)} ${config.unit}`;
+    if (refresh) updateAllStatistics();
+  }
+
+  function selectStatisticsTarget(kind) {
+    const config = statisticsTargetConfig[kind];
+    const values = statisticsTargetOptions[kind] || [];
+    if (!config || !values.length) return;
+    const selectedValue = Number(document.getElementById(config.selectId).value);
+    const index = values.findIndex(value => value === selectedValue);
+    setStatisticsTargetIndex(kind, index < 0 ? 0 : index);
+  }
+
+  function slideStatisticsTarget(kind) {
+    const config = statisticsTargetConfig[kind];
+    if (!config) return;
+    setStatisticsTargetIndex(kind, Number(document.getElementById(config.rangeId).value));
+  }
+
+  function populateStatisticsTargetControls() {
+    Object.entries(statisticsTargetConfig).forEach(([kind, config]) => {
+      const values = downsampleStatisticsTargets(
+        collectStatisticsTargetCandidates(config.dataKey, config.pairedKey)
+      );
+      statisticsTargetOptions[kind] = values;
+      const select = document.getElementById(config.selectId);
+      const range = document.getElementById(config.rangeId);
+      select.innerHTML = values.length
+        ? values.map(value => `<option value="${value}">${formatNumber(value)} ${config.unit}</option>`).join('')
+        : '<option value="">IVL 업로드 필요</option>';
+      range.min = '0';
+      range.max = String(Math.max(0, values.length - 1));
+      range.step = '1';
+      const nearestIndex = values.length
+        ? values.reduce((bestIndex, value, index) => Math.abs(value - config.preferred) < Math.abs(values[bestIndex] - config.preferred) ? index : bestIndex, 0)
+        : 0;
+      setStatisticsTargetIndex(kind, nearestIndex, false);
+    });
+  }
+
+  function updateStatisticsTargetLabels(voltageTarget, currentTarget) {
+    setText('statsVoltagePlotLabel', Number.isFinite(voltageTarget) ? `선택 전압: ${formatNumber(voltageTarget)} V` : '선택 전압: –');
+    setText('statsCurrentPlotLabel', Number.isFinite(currentTarget) ? `선택 J: ${formatNumber(currentTarget)} mA/cm²` : '선택 J: –');
+  }
+
+  function updateStatsBandwidthLabel() {
+    const value = Number(document.getElementById('statsBandwidthScale').value) || 1;
+    setText('statsBandwidthLabel', value.toFixed(1));
+  }
+
+  function populateVoltageControls() {
+    const select = document.getElementById('ivVoltageSelect');
+    const input = document.getElementById('ivVoltageInput');
+    if (!select || !input) return;
+
+    const voltageSet = new Set();
+    Object.values(jvMasterData).forEach(data => {
+      (data.V || []).forEach(value => {
+        const number = Number(value);
+        if (Number.isFinite(number)) voltageSet.add(Number(number.toFixed(8)));
+      });
+    });
+    const voltages = [...voltageSet].sort((a, b) => a - b);
+    select.innerHTML = voltages.length
+      ? voltages.map(value => `<option value="${value}">${formatNumber(value)} V</option>`).join('')
+      : '<option value="">-</option>';
+
+    if (voltages.length) {
+      const current = Number(input.value);
+      const nearest = voltages.reduce((best, value) =>
+        Math.abs(value - current) < Math.abs(best - current) ? value : best
+      , voltages[0]);
+      select.value = String(nearest);
+      input.value = nearest;
+    }
+  }
+
+  function syncIvVoltageFromSelect() {
+    const value = Number(document.getElementById('ivVoltageSelect').value);
+    if (Number.isFinite(value)) document.getElementById('ivVoltageInput').value = value;
+    drawStandaloneJv();
+  }
+
+  function updateBandwidthLabel() {
+    const value = Number(document.getElementById('bandwidthScale').value);
+    setText('bandwidthLabel', value.toFixed(1));
+  }
+
+  function makeDistributionCurve(rawValues, mode, widthScale) {
+    const values = rawValues.map(Number).filter(Number.isFinite);
+    if (!values.length) return { y: [], density: [] };
+    const stats = descriptiveStats(values);
+    const floor = Math.max(Math.abs(stats.Mean) * 0.03, 1e-9);
+    let bandwidth;
+    let yMin;
+    let yMax;
+
+    if (mode === 'gaussian') {
+      bandwidth = Math.max(stats.SD * widthScale, floor);
+      yMin = stats.Mean - 3.2 * bandwidth;
+      yMax = stats.Mean + 3.2 * bandwidth;
+    } else {
+      const sorted = [...values].sort((a, b) => a - b);
+      const q = p => {
+        const index = (sorted.length - 1) * p;
+        const low = Math.floor(index);
+        const high = Math.ceil(index);
+        return low === high
+          ? sorted[low]
+          : sorted[low] + (sorted[high] - sorted[low]) * (index - low);
+      };
+      const iqrSigma = (q(0.75) - q(0.25)) / 1.34;
+      const robustSigma = iqrSigma > 0 ? Math.min(stats.SD || iqrSigma, iqrSigma) : stats.SD;
+      bandwidth = Math.max(0.9 * (robustSigma || floor) * values.length ** (-0.2) * widthScale, floor);
+      yMin = stats.Min - 3 * bandwidth;
+      yMax = stats.Max + 3 * bandwidth;
+    }
+
+    const y = [];
+    const density = [];
+    const count = 280;
+    for (let i = 0; i < count; i++) {
+      const point = yMin + (yMax - yMin) * i / (count - 1);
+      y.push(point);
+      if (mode === 'gaussian') {
+        density.push(Math.exp(-0.5 * ((point - stats.Mean) / bandwidth) ** 2));
+      } else {
+        density.push(
+          values.reduce((sum, value) =>
+            sum + Math.exp(-0.5 * ((point - value) / bandwidth) ** 2)
+          , 0) / values.length
+        );
+      }
+    }
+    const maxDensity = Math.max(...density);
+    return {
+      y,
+      density: density.map(value => maxDensity > 0 ? value / maxDensity : 0)
+    };
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = String(hex).replace('#', '');
+    const full = clean.length === 3 ? clean.split('').map(char => char + char).join('') : clean;
+    const number = Number.parseInt(full, 16);
+    if (!Number.isFinite(number)) return `rgba(80,80,80,${alpha})`;
+    return `rgba(${(number >> 16) & 255},${(number >> 8) & 255},${number & 255},${alpha})`;
+  }
+
+  function stableJitter(text, amount = 0.045) {
+    let hash = 0;
+    for (const char of String(text)) hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0;
+    const normalized = ((Math.abs(hash) % 1000) / 999) * 2 - 1;
+    return normalized * amount;
+  }
+
+  function drawGroupStatisticsPlot(plotId, yTitle, individualRows) {
+    const plot = document.getElementById(plotId);
+    if (!plot || typeof Plotly === 'undefined') return;
+
+    const distributionMode = document.getElementById('statsDistributionMode').value;
+    const rangeMode = document.getElementById('statsRangeBarMode').value;
+    const widthScale = Number(document.getElementById('statsBandwidthScale').value) || 1;
+    const showDistribution = document.getElementById('statsShowDistribution').checked;
+    const showBox = document.getElementById('statsShowBox').checked;
+    const showPoints = document.getElementById('statsShowPoints').checked;
+    const traces = [];
+    const annotations = [];
+    const tickValues = [];
+    const tickText = [];
+    let plottedPosition = 0;
+
+    const cachedGroups = [];
+    const seenGroups = new Set();
+    individualRows.forEach((row, index) => {
+      if (seenGroups.has(row.Group)) return;
+      seenGroups.add(row.Group);
+      const sampleIndex = Math.max(0, sampleOrder.indexOf(row.Sample));
+      cachedGroups.push({
+        name: row.Group,
+        color: groupColors[row.Group] || sampleStyle(row.Sample, sampleIndex >= 0 ? sampleIndex : index).color
+      });
+    });
+
+    cachedGroups.forEach(group => {
+      const points = individualRows
+        .filter(row => row.Group === group.name)
+        .map(row => ({ sample: row.Sample, value: Number(row.Value) }))
+        .filter(point => Number.isFinite(point.value));
+      if (!points.length) return;
+
+      plottedPosition += 1;
+      const position = plottedPosition;
+      const values = points.map(point => point.value);
+      const stats = descriptiveStats(values);
+      tickValues.push(position);
+      tickText.push(group.name);
+
+      if (showDistribution) {
+        const curve = makeDistributionCurve(values, distributionMode, widthScale);
+        const base = position + 0.08;
+        const xCurve = curve.density.map(value => base + 0.36 * value);
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          x: [...Array(curve.y.length).fill(base), ...[...xCurve].reverse()],
+          y: [...curve.y, ...[...curve.y].reverse()],
+          fill: 'toself',
+          fillcolor: hexToRgba(group.color, 0.12),
+          line: { width: 0 },
+          hoverinfo: 'skip',
+          showlegend: false
+        });
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          x: xCurve,
+          y: curve.y,
+          line: { color: group.color, width: 2.4 },
+          hovertemplate: `${escapeHtml(group.name)} distribution<extra></extra>`,
+          showlegend: false
+        });
+      }
+
+      if (showBox) {
+        traces.push({
+          type: 'box',
+          x: Array(values.length).fill(position - 0.05),
+          y: values,
+          width: 0.25,
+          boxpoints: false,
+          fillcolor: hexToRgba(group.color, 0.62),
+          line: { color: '#222', width: 1.3 },
+          marker: { color: group.color },
+          hovertemplate: `${escapeHtml(group.name)}<br>%{y:.5g}<extra></extra>`,
+          showlegend: false
+        });
+      }
+
+      if (showPoints) {
+        traces.push({
+          type: 'scatter',
+          mode: 'markers',
+          x: points.map(point => position + 0.22 + stableJitter(`${plotId}-${point.sample}`)),
+          y: values,
+          text: points.map(point => point.sample),
+          marker: {
+            symbol: 'diamond-open',
+            size: 9,
+            color: group.color,
+            line: { color: group.color, width: 1.6 }
+          },
+          hovertemplate: '%{text}<br>Value=%{y:.5g}<extra></extra>',
+          showlegend: false
+        });
+      }
+
+      const upper = Math.max(0, rangeMode === 'minmax' ? stats.Max - stats.Mean : stats.SD);
+      const lower = Math.max(0, rangeMode === 'minmax' ? stats.Mean - stats.Min : stats.SD);
+      traces.push({
+        type: 'scatter',
+        mode: 'markers',
+        x: [position - 0.24],
+        y: [stats.Mean],
+        marker: { symbol: 'star', size: 13, color: '#fff', line: { color: '#111', width: 1.5 } },
+        error_y: {
+          type: 'data',
+          symmetric: false,
+          array: [upper],
+          arrayminus: [lower],
+          visible: true,
+          color: '#111',
+          thickness: 1.5,
+          width: 5
+        },
+        hovertemplate: `Mean=%{y:.5g}<br>${rangeMode === 'minmax' ? 'Min–Max' : '±SD'}<extra></extra>`,
+        showlegend: false
+      });
+
+      annotations.push({
+        x: position + 0.48,
+        y: stats.Mean,
+        text: `mean ${formatNumber(stats.Mean)}<br>${rangeMode === 'minmax'
+          ? `min–max ${formatNumber(stats.Min)}–${formatNumber(stats.Max)}`
+          : `SD ${formatNumber(stats.SD)}`} · n=${stats.N}`,
+        showarrow: false,
+        xanchor: 'left',
+        align: 'left',
+        font: { size: 9, color: '#444' }
+      });
+    });
+
+    if (!traces.length) {
+      Plotly.purge(plot);
+      plot.innerHTML = '<div class="empty-state">선택 조건에서 계산 가능한 데이터가 없습니다.</div>';
+      return;
+    }
+
+    plot.innerHTML = '';
+    const layout = baseLayout('Group', yTitle);
+    layout.margin = { l: 80, r: 85, t: 25, b: 90 };
+    layout.showlegend = false;
+    layout.annotations = annotations;
+    layout.xaxis = {
+      ...layout.xaxis,
+      tickmode: 'array',
+      tickvals: tickValues,
+      ticktext: tickText,
+      tickangle: -15,
+      range: [0.45, plottedPosition + 1.05]
+    };
+    layout.yaxis = { ...layout.yaxis, rangemode: 'tozero' };
+    try {
+      Plotly.purge(plotId);
+      const renderResult = Plotly.newPlot(plotId, traces, layout, {
+        responsive: true,
+        displayModeBar: true,
+        scrollZoom: true
+      });
+      if (renderResult?.catch) {
+        renderResult.catch(error => {
+          console.error(`${plotId} render error`, error);
+          plot.innerHTML = `<div class="empty-state">그래프 렌더링 오류: ${escapeHtml(error.message)}</div>`;
+        });
+      }
+    } catch (error) {
+      console.error(`${plotId} render error`, error);
+      plot.innerHTML = `<div class="empty-state">그래프 렌더링 오류: ${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  function drawStatisticsPlots() {
+    const voltageTarget = parseTargetList('statVoltages')[0] ?? NaN;
+    const currentTarget = parseTargetList('statCurrentDensities')[0] ?? NaN;
+
+    const sameTarget = (value, target) => {
+      if (!Number.isFinite(Number(value)) || !Number.isFinite(target)) return false;
+      const tolerance = Math.max(1e-10, Math.abs(target) * 1e-9);
+      return Math.abs(Number(value) - target) <= tolerance;
+    };
+    const voltageRows = statisticsCache.individual.filter(row =>
+      row.Analysis === 'Voltage to Current Density' && sameTarget(row.Target, voltageTarget)
+    );
+    const currentEqeRows = statisticsCache.individual.filter(row =>
+      row.Analysis === 'Current Density to EQE' && sameTarget(row.Target, currentTarget)
+    );
+    const maximumLuminanceRows = statisticsCache.individual.filter(row =>
+      row.Analysis === 'Maximum Luminance'
+    );
+
+    drawGroupStatisticsPlot(
+      'plot6',
+      `Current Density at ${formatNumber(voltageTarget)} V (mA/cm²)`,
+      voltageRows
+    );
+    drawGroupStatisticsPlot(
+      'plot7',
+      `EQE at ${formatNumber(currentTarget)} mA/cm² (%)`,
+      currentEqeRows
+    );
+    drawGroupStatisticsPlot(
+      'plot8',
+      'Maximum Luminance (cd/m²)',
+      maximumLuminanceRows
+    );
+
+    const selectedCount = new Set(statisticsCache.individual.map(row => row.Sample)).size;
+    setText(
+      'statsPlotStatus',
+      `선택 샘플 ${selectedCount}개 · 그래프 개별값 V→J ${voltageRows.length}개 / J→EQE ${currentEqeRows.length}개 / Lmax ${maximumLuminanceRows.length}개`
+    );
+  }
+
+  function drawJvStatistics() {
+    const plot = document.getElementById('plot5');
+    if (!plot || typeof Plotly === 'undefined') return;
+    const target = Number(document.getElementById('ivVoltageInput')?.value);
+    if (!Number.isFinite(target)) {
+      Plotly.purge(plot);
+      return;
+    }
+
+    const distributionMode = document.getElementById('distributionMode').value;
+    const widthScale = Number(document.getElementById('bandwidthScale').value) || 1;
+    const rangeMode = document.getElementById('rangeBarMode').value;
+    const showDistribution = document.getElementById('showDistribution').checked;
+    const showBox = document.getElementById('showBox').checked;
+    const showPoints = document.getElementById('showPoints').checked;
+    const traces = [];
+    const annotations = [];
+    const tickValues = [];
+    const tickText = [];
+    const statsRows = [];
+
+    let plottedPosition = 0;
+    jvAnalysisGroups().forEach(group => {
+      const points = group.samples.map(sample => ({
+        sample,
+        value: interpolateSeries(jvMasterData[sample].V, jvMasterData[sample].J, target)
+      })).filter(point => Number.isFinite(point.value));
+      if (!points.length) return;
+
+      plottedPosition += 1;
+      const position = plottedPosition;
+      const values = points.map(point => point.value);
+      const stats = descriptiveStats(values);
+      statsRows.push({ Group: group.name, Target: target, ...stats });
+      tickValues.push(position);
+      tickText.push(group.name);
+
+      if (showDistribution) {
+        const curve = makeDistributionCurve(values, distributionMode, widthScale);
+        const base = position + 0.08;
+        const xCurve = curve.density.map(value => base + 0.36 * value);
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          x: [...Array(curve.y.length).fill(base), ...[...xCurve].reverse()],
+          y: [...curve.y, ...[...curve.y].reverse()],
+          fill: 'toself',
+          fillcolor: hexToRgba(group.color, 0.12),
+          line: { width: 0 },
+          hoverinfo: 'skip',
+          showlegend: false
+        });
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          x: xCurve,
+          y: curve.y,
+          line: { color: group.color, width: 2.4 },
+          hovertemplate: `${escapeHtml(group.name)} distribution<extra></extra>`,
+          showlegend: false
+        });
+      }
+
+      if (showBox) {
+        traces.push({
+          type: 'box',
+          x: Array(values.length).fill(position - 0.05),
+          y: values,
+          width: 0.25,
+          boxpoints: false,
+          fillcolor: hexToRgba(group.color, 0.62),
+          line: { color: '#222', width: 1.3 },
+          marker: { color: group.color },
+          hovertemplate: `${escapeHtml(group.name)}<br>J=%{y:.5g}<extra></extra>`,
+          showlegend: false
+        });
+      }
+
+      if (showPoints) {
+        traces.push({
+          type: 'scatter',
+          mode: 'markers',
+          x: points.map(point => position + 0.22 + stableJitter(point.sample)),
+          y: values,
+          text: points.map(point => point.sample),
+          marker: {
+            symbol: 'diamond-open',
+            size: 9,
+            color: group.color,
+            line: { color: group.color, width: 1.6 }
+          },
+          hovertemplate: '%{text}<br>J=%{y:.5g} mA/cm²<extra></extra>',
+          showlegend: false
+        });
+      }
+
+      const upper = rangeMode === 'minmax' ? stats.Max - stats.Mean : stats.SD;
+      const lower = rangeMode === 'minmax' ? stats.Mean - stats.Min : stats.SD;
+      traces.push({
+        type: 'scatter',
+        mode: 'markers',
+        x: [position - 0.24],
+        y: [stats.Mean],
+        marker: { symbol: 'star', size: 13, color: '#fff', line: { color: '#111', width: 1.5 } },
+        error_y: {
+          type: 'data',
+          symmetric: false,
+          array: [upper],
+          arrayminus: [lower],
+          visible: true,
+          color: '#111',
+          thickness: 1.5,
+          width: 5
+        },
+        hovertemplate: `Mean=%{y:.5g}<br>${rangeMode === 'minmax' ? 'Min–Max' : '±SD'}<extra></extra>`,
+        showlegend: false
+      });
+
+      annotations.push({
+        x: position + 0.48,
+        y: stats.Mean,
+        text: `mean ${formatNumber(stats.Mean)}<br>${rangeMode === 'minmax'
+          ? `min–max ${formatNumber(stats.Min)}–${formatNumber(stats.Max)}`
+          : `SD ${formatNumber(stats.SD)}`} · n=${stats.N}`,
+        showarrow: false,
+        xanchor: 'left',
+        align: 'left',
+        font: { size: 10, color: '#444' }
+      });
+    });
+
+    if (!traces.length) {
+      Plotly.purge(plot);
+      document.getElementById('ivStatsTable').innerHTML =
+        '<div class="empty-state">선택 전압 범위 안에 유효한 그룹 데이터가 없습니다.</div>';
+      return;
+    }
+
+    const layout = baseLayout('Group', `Current Density at ${formatNumber(target)} V (mA/cm²)`);
+    layout.margin = { l: 95, r: 120, t: 35, b: 105 };
+    layout.showlegend = false;
+    layout.annotations = annotations;
+    layout.xaxis = {
+      ...layout.xaxis,
+      tickmode: 'array',
+      tickvals: tickValues,
+      ticktext: tickText,
+      tickangle: -15,
+      range: [0.45, plottedPosition + 1.05],
+      zeroline: false
+    };
+    layout.yaxis = { ...layout.yaxis, rangemode: 'tozero' };
+
+    Plotly.react(plot, traces, layout, {
+      responsive: true,
+      displayModeBar: true,
+      scrollZoom: true
+    });
+    renderStatsTable('ivStatsTable', statsRows, 'Voltage (V)', 'J (mA/cm²)');
   }
 
   function sheetFromColumns(columns) {
@@ -1296,6 +3539,68 @@
     return XLSX.utils.aoa_to_sheet(aoa);
   }
 
+  function exportJvExcel() {
+    const ordered = jvSelectedSamples.filter(sample => jvMasterData[sample]);
+    if (!ordered.length) return alert('선택된 J–V 샘플이 없습니다.');
+
+    const workbook = XLSX.utils.book_new();
+    const dataColumns = [];
+    ordered.forEach(sample => {
+      dataColumns.push({ name: `${sample}_Voltage (V)`, data: jvMasterData[sample].V });
+      dataColumns.push({ name: `${sample}_J (mA/cm2)`, data: jvMasterData[sample].J });
+    });
+    XLSX.utils.book_append_sheet(workbook, sheetFromColumns(dataColumns), 'JV_Data');
+
+    const assignment = ordered.map((sample, index) => {
+      const style = jvSampleStyle(sample, index);
+      return {
+        Sample: sample,
+        Group: jvSampleGroups[sample] || 'Ungrouped',
+        Color: style.color,
+        Marker: style.marker,
+        Display_Order: index + 1
+      };
+    });
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.json_to_sheet(assignment),
+      'Group_Assignment'
+    );
+
+    const target = Number(document.getElementById('ivVoltageInput').value);
+    const individual = [];
+    const grouped = [];
+    if (Number.isFinite(target)) {
+      jvAnalysisGroups().forEach(group => {
+        const values = [];
+        group.samples.forEach(sample => {
+          const value = interpolateSeries(jvMasterData[sample].V, jvMasterData[sample].J, target);
+          if (!Number.isFinite(value)) return;
+          values.push(value);
+          individual.push({
+            Group: group.name,
+            Sample: sample,
+            'Voltage (V)': target,
+            'J (mA/cm2)': value
+          });
+        });
+        const stats = descriptiveStats(values);
+        if (stats) grouped.push({ Group: group.name, 'Voltage (V)': target, ...stats });
+      });
+    }
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.json_to_sheet(individual.length ? individual : [{ Status: 'No calculable data' }]),
+      'Voltage_Individual'
+    );
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.json_to_sheet(grouped.length ? grouped : [{ Status: 'No calculable data' }]),
+      'Voltage_Group_Stats'
+    );
+    XLSX.writeFile(workbook, 'OLED_JV_Group_Analysis.xlsx');
+  }
+
   function exportExcel() {
     const ordered = selectedSamples.filter(s => masterData[s]);
 
@@ -1304,6 +3609,7 @@
     }
 
     const wb = XLSX.utils.book_new();
+    updateAllStatistics();
 
     const jvlCols = [];
 
@@ -1375,7 +3681,35 @@
       'Efficiency_EQE'
     );
 
-    XLSX.writeFile(wb, 'OLED_Individual_V_Report.xlsx');
+    const assignmentRows = ordered.map((sample, index) => {
+      const style = sampleStyle(sample, index);
+      return {
+        Sample: sample,
+        Group: sampleGroups[sample] || 'Ungrouped',
+        Color: style.color,
+        Marker: style.marker,
+        Display_Order: index + 1
+      };
+    });
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(assignmentRows),
+      'Group_Assignment'
+    );
+
+    const statisticSheets = [
+      ['Stats_V_to_J', statisticsCache.voltageCurrent],
+      ['Stats_J_to_EQE', statisticsCache.currentEqe],
+      ['Stats_Max_L', statisticsCache.maxLuminance],
+      ['Stats_L_to_EQE', statisticsCache.luminanceEqe],
+      ['Stats_Individual', statisticsCache.individual]
+    ];
+    statisticSheets.forEach(([sheetName, rows]) => {
+      const safeRows = rows.length ? rows : [{ Status: 'No calculable data' }];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeRows), sheetName);
+    });
+
+    XLSX.writeFile(wb, 'OLED_Optical_Electrical_Report.xlsx');
   }
 </script>
 </body>
