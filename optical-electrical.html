@@ -1385,6 +1385,18 @@
       </article>
 
       <article class="stats-card">
+        <h3>Voltage → Luminance</h3>
+        <p>각 목표 전압에서 샘플별 luminance를 보간한 뒤 그룹별 Mean, SD, Min–Max와 분포를 계산합니다.</p>
+        <div class="stats-target-row">
+          <span id="statsVoltageLuminancePlotLabel" class="notice">선택 전압: –</span>
+          <button class="action" onclick="savePlot('plot9', 'Stats_Voltage_to_Luminance.png')">그림 저장</button>
+        </div>
+        <div id="plot9" class="stats-plot"></div>
+        <div class="table-label">All target statistics</div>
+        <div id="tableVoltageLuminance" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
+      </article>
+
+      <article class="stats-card">
         <h3>Current Density → EQE</h3>
         <p>각 목표 current density에서 EQE를 보간하여 그룹별 Mean, SD, Min–Max를 계산합니다.</p>
         <div class="stats-target-row">
@@ -1591,6 +1603,7 @@
   let jvGroupColors = {};
   let statisticsCache = {
     voltageCurrent: [],
+    voltageLuminance: [],
     currentEqe: [],
     maxLuminance: [],
     luminanceEqe: [],
@@ -1598,7 +1611,7 @@
   };
   const statisticsTargetOptions = { voltage: [], current: [], luminance: [] };
   const statisticsTargetConfig = {
-    voltage: { dataKey: 'V', pairedKey: 'J', selectId: 'statVoltageSelect', rangeId: 'statVoltageRange', valueId: 'statVoltageValue', hiddenId: 'statVoltages', unit: 'V', preferred: 3 },
+    voltage: { dataKey: 'V', pairedKey: ['J', 'L'], selectId: 'statVoltageSelect', rangeId: 'statVoltageRange', valueId: 'statVoltageValue', hiddenId: 'statVoltages', unit: 'V', preferred: 3 },
     current: { dataKey: 'J', pairedKey: 'EQE', selectId: 'statCurrentSelect', rangeId: 'statCurrentRange', valueId: 'statCurrentValue', hiddenId: 'statCurrentDensities', unit: 'mA/cm²', preferred: 10 },
     luminance: { dataKey: 'L', pairedKey: 'EQE', selectId: 'statLuminanceSelect', rangeId: 'statLuminanceRange', valueId: 'statLuminanceValue', hiddenId: 'statLuminances', unit: 'cd/m²', preferred: 300 }
   };
@@ -2089,10 +2102,11 @@
     setTimeout(() => savePlot('plot6', 'Stats_Voltage_to_Current.png'), 1500);
     setTimeout(() => savePlot('plot7', 'Stats_Current_to_EQE.png'), 2000);
     setTimeout(() => savePlot('plot8', 'Stats_Maximum_Luminance.png'), 2500);
+    setTimeout(() => savePlot('plot9', 'Stats_Voltage_to_Luminance.png'), 3000);
   }
 
   function resizeAllPlots() {
-    ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8'].forEach(id => {
+    ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8', 'plot9'].forEach(id => {
       const el = document.getElementById(id);
       if (el && el.data) {
         Plotly.Plots.resize(el);
@@ -2905,6 +2919,9 @@
     const voltageCurrent = interpolationStatistics(
       voltageTargets, 'V', 'J', 'Voltage to Current Density'
     );
+    const voltageLuminance = interpolationStatistics(
+      voltageTargets, 'V', 'L', 'Voltage to Luminance'
+    );
     const currentEqe = interpolationStatistics(
       currentTargets, 'J', 'EQE', 'Current Density to EQE'
     );
@@ -2915,11 +2932,13 @@
 
     statisticsCache = {
       voltageCurrent: voltageCurrent.summaryRows,
+      voltageLuminance: voltageLuminance.summaryRows,
       currentEqe: currentEqe.summaryRows,
       maxLuminance: maxLuminance.summaryRows,
       luminanceEqe: luminanceEqe.summaryRows,
       individual: [
         ...voltageCurrent.individualRows,
+        ...voltageLuminance.individualRows,
         ...currentEqe.individualRows,
         ...maxLuminance.individualRows,
         ...luminanceEqe.individualRows
@@ -2927,6 +2946,7 @@
     };
 
     renderStatsTable('tableVoltageCurrent', statisticsCache.voltageCurrent, 'Voltage (V)', 'J (mA/cm²)');
+    renderStatsTable('tableVoltageLuminance', statisticsCache.voltageLuminance, 'Voltage (V)', 'Luminance (cd/m²)');
     renderStatsTable('tableCurrentEqe', statisticsCache.currentEqe, 'J (mA/cm²)', 'EQE (%)');
     renderStatsTable('tableMaxLuminance', statisticsCache.maxLuminance, '', 'Lmax (cd/m²)');
     renderStatsTable('tableLuminanceEqe', statisticsCache.luminanceEqe, 'Luminance (cd/m²)', 'EQE (%)');
@@ -2938,13 +2958,14 @@
     const validRanges = [];
     Object.values(masterData).forEach(data => {
       const xValues = data[dataKey] || [];
-      const yValues = data[pairedKey] || [];
-      const length = Math.min(xValues.length, yValues.length);
+      const pairedKeys = Array.isArray(pairedKey) ? pairedKey : [pairedKey];
+      const pairedArrays = pairedKeys.map(key => data[key] || []);
+      const length = Math.min(xValues.length, ...pairedArrays.map(array => array.length));
       const sampleValues = [];
       for (let index = 0; index < length; index++) {
         const x = Number(xValues[index]);
-        const y = Number(yValues[index]);
-        if (Number.isFinite(x) && Number.isFinite(y)) {
+        const pairedValuesAreFinite = pairedArrays.every(array => Number.isFinite(Number(array[index])));
+        if (Number.isFinite(x) && pairedValuesAreFinite) {
           const rounded = Number(x.toPrecision(9));
           values.push(rounded);
           sampleValues.push(rounded);
@@ -3036,6 +3057,7 @@
 
   function updateStatisticsTargetLabels(voltageTarget, currentTarget) {
     setText('statsVoltagePlotLabel', Number.isFinite(voltageTarget) ? `선택 전압: ${formatNumber(voltageTarget)} V` : '선택 전압: –');
+    setText('statsVoltageLuminancePlotLabel', Number.isFinite(voltageTarget) ? `선택 전압: ${formatNumber(voltageTarget)} V` : '선택 전압: –');
     setText('statsCurrentPlotLabel', Number.isFinite(currentTarget) ? `선택 J: ${formatNumber(currentTarget)} mA/cm²` : '선택 J: –');
   }
 
@@ -3337,6 +3359,9 @@
     const voltageRows = statisticsCache.individual.filter(row =>
       row.Analysis === 'Voltage to Current Density' && sameTarget(row.Target, voltageTarget)
     );
+    const voltageLuminanceRows = statisticsCache.individual.filter(row =>
+      row.Analysis === 'Voltage to Luminance' && sameTarget(row.Target, voltageTarget)
+    );
     const currentEqeRows = statisticsCache.individual.filter(row =>
       row.Analysis === 'Current Density to EQE' && sameTarget(row.Target, currentTarget)
     );
@@ -3348,6 +3373,11 @@
       'plot6',
       `Current Density at ${formatNumber(voltageTarget)} V (mA/cm²)`,
       voltageRows
+    );
+    drawGroupStatisticsPlot(
+      'plot9',
+      `Luminance at ${formatNumber(voltageTarget)} V (cd/m²)`,
+      voltageLuminanceRows
     );
     drawGroupStatisticsPlot(
       'plot7',
@@ -3363,7 +3393,7 @@
     const selectedCount = new Set(statisticsCache.individual.map(row => row.Sample)).size;
     setText(
       'statsPlotStatus',
-      `선택 샘플 ${selectedCount}개 · 그래프 개별값 V→J ${voltageRows.length}개 / J→EQE ${currentEqeRows.length}개 / Lmax ${maximumLuminanceRows.length}개`
+      `선택 샘플 ${selectedCount}개 · 그래프 개별값 V→J ${voltageRows.length}개 / V→L ${voltageLuminanceRows.length}개 / J→EQE ${currentEqeRows.length}개 / Lmax ${maximumLuminanceRows.length}개`
     );
   }
 
@@ -3699,6 +3729,7 @@
 
     const statisticSheets = [
       ['Stats_V_to_J', statisticsCache.voltageCurrent],
+      ['Stats_V_to_L', statisticsCache.voltageLuminance],
       ['Stats_J_to_EQE', statisticsCache.currentEqe],
       ['Stats_Max_L', statisticsCache.maxLuminance],
       ['Stats_L_to_EQE', statisticsCache.luminanceEqe],
