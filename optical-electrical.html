@@ -1186,7 +1186,7 @@
 
     <section class="sample-card" id="sampleSection">
       <h3>샘플 선택 / 정렬</h3>
-      <div class="notice">샘플을 클릭해 복수 선택할 수 있습니다. 선택된 여러 샘플은 상대 순서를 유지한 채 함께 이동하며, 그룹을 지정하면 같은 색상과 서로 다른 심볼로 표시됩니다.</div>
+      <div class="notice">ZIP 내부 같은 폴더에 유효한 Excel이 2개 이상 있으면 폴더명으로 자동 그룹화됩니다. 이후 샘플을 복수 선택해 그룹을 직접 수정하거나 해제할 수 있습니다.</div>
       <div class="sample-layout">
         <div id="sampleList" class="sample-list"></div>
         <div class="sample-buttons">
@@ -1459,7 +1459,7 @@
       <div class="jv-workspace">
         <aside class="jv-sample-panel">
           <h3>J–V 샘플 및 그룹</h3>
-          <div class="notice">복수 선택 후 이동·그룹 지정을 사용할 수 있습니다. 이 목록은 IVL 샘플 목록과 별개입니다.</div>
+          <div class="notice">ZIP 내부 같은 폴더에 유효한 Excel이 2개 이상 있으면 폴더명으로 자동 그룹화됩니다. 필요하면 복수 선택 후 그룹을 수정할 수 있으며, 이 목록은 IVL 샘플 목록과 별개입니다.</div>
           <div id="jvSampleList" class="sample-list"></div>
           <div class="jv-button-grid">
             <button onclick="moveJvSamples('up')">▲ 한 칸 위</button>
@@ -1728,6 +1728,36 @@
     return path.replace(/^.*[\\/]/, '').replace(/\.(xls|xlsx)$/i, '');
   }
 
+  function parentFolderName(path) {
+    const parts = String(path || '')
+      .replaceAll('\\', '/')
+      .split('/')
+      .filter(Boolean);
+    return parts.length > 1 ? parts[parts.length - 2].trim() : null;
+  }
+
+  function applyAutoFolderGroups(order, folderBySample, targetSampleGroups, targetGroupColors) {
+    const folderCounts = {};
+    order.forEach(sample => {
+      const folder = folderBySample[sample];
+      if (!folder) return;
+      folderCounts[folder] = (folderCounts[folder] || 0) + 1;
+    });
+
+    const autoGroups = Object.keys(folderCounts).filter(folder => folderCounts[folder] >= 2);
+    autoGroups.forEach((group, index) => {
+      targetGroupColors[group] = colors[index % colors.length];
+    });
+
+    const activeGroups = new Set(autoGroups);
+    order.forEach(sample => {
+      const folder = folderBySample[sample];
+      targetSampleGroups[sample] = activeGroups.has(folder) ? folder : null;
+    });
+
+    return autoGroups;
+  }
+
   function setText(id, value) {
     const el = document.getElementById(id);
     if (el) el.textContent = value;
@@ -1755,6 +1785,7 @@
     selectedSamples = [];
     sampleGroups = {};
     groupColors = {};
+    const folderBySample = {};
 
     try {
       const zip = await JSZip.loadAsync(file);
@@ -1799,11 +1830,13 @@
 
           sampleOrder.push(label);
           sampleGroups[label] = null;
+          folderBySample[label] = parentFolderName(entry.name);
         } catch (e) {
           console.warn('skip:', entry.name, e);
         }
       }
 
+      const autoGroups = applyAutoFolderGroups(sampleOrder, folderBySample, sampleGroups, groupColors);
       selectedSamples = [...sampleOrder];
       focusedSample = selectedSamples[0] || null;
 
@@ -1815,7 +1848,10 @@
       updateAllStatistics();
       updateRecent(file.name);
 
-      setHTML('sumStatus', '<span class="ok">● Analysis Complete</span>');
+      setHTML(
+        'sumStatus',
+        `<span class="ok">● Analysis Complete</span>${autoGroups.length ? ` · 폴더 자동 그룹 ${autoGroups.length}개` : ''}`
+      );
     } catch (e) {
       alert('ZIP 분석 실패: ' + e.message);
       setText('sumStatus', 'Error');
@@ -1833,6 +1869,7 @@
     jvSelectedSamples = [];
     jvSampleGroups = {};
     jvGroupColors = {};
+    const folderByJvSample = {};
 
     try {
       const zip = await JSZip.loadAsync(file);
@@ -1884,6 +1921,7 @@
           jvMasterData[label] = { V: voltage, J: currentDensity };
           jvSampleOrder.push(label);
           jvSampleGroups[label] = null;
+          folderByJvSample[label] = parentFolderName(entry.name);
         } catch (error) {
           console.warn('J–V skip:', entry.name, error);
         }
@@ -1893,12 +1931,16 @@
         throw new Error('V와 J 컬럼을 가진 유효한 Excel 파일을 찾지 못했습니다.');
       }
 
+      const autoGroups = applyAutoFolderGroups(jvSampleOrder, folderByJvSample, jvSampleGroups, jvGroupColors);
       jvSelectedSamples = [...jvSampleOrder];
       updateJvSampleList();
       refreshJvGroupControls();
       populateVoltageControls();
       drawStandaloneJv();
-      setText('jvSectionFileStatus', `${file.name} · ${jvSampleOrder.length} samples`);
+      setText(
+        'jvSectionFileStatus',
+        `${file.name} · ${jvSampleOrder.length} samples${autoGroups.length ? ` · 폴더 자동 그룹 ${autoGroups.length}개` : ''}`
+      );
       scrollToSection('ivAnalysisSection');
     } catch (error) {
       alert('J–V ZIP 분석 실패: ' + error.message);
