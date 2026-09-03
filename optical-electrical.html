@@ -1116,9 +1116,10 @@
     }
 
 
-    /* ===== Square plot layout =====
-       Keep every Plotly chart at a 1:1 aspect ratio regardless of
-       browser width or zoom level. */
+    /* ===== Hard square Plotly layout =====
+       CSS aspect-ratio alone can be overridden by Plotly's inline SVG size.
+       JavaScript below therefore locks each plot box to width = height and
+       relayouts the Plotly canvas whenever the browser/zoom size changes. */
     .chart-grid .card:first-child {
       grid-column: auto;
     }
@@ -1128,15 +1129,154 @@
     #plot4,
     #plot5 {
       width: 100%;
-      height: auto !important;
-      min-height: 0 !important;
       aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0 !important;
+      overflow: visible;
     }
 
     .js-plotly-plot,
     .js-plotly-plot .plot-container,
     .js-plotly-plot .svg-container {
       max-width: 100%;
+    }
+
+    /* Bold is applied at the SVG text level as well, so ticks/legends become
+       bold even on Plotly versions whose font schema ignores font-weight. */
+    .graph-text-bold .xtick text,
+    .graph-text-bold .ytick text,
+    .graph-text-bold .legendtext,
+    .graph-text-bold .xtitle,
+    .graph-text-bold .ytitle,
+    .graph-text-bold .annotation-text,
+    .graph-text-bold .gtitle {
+      font-weight: 700 !important;
+    }
+
+    .graph-font-box {
+      grid-column: 1 / -1;
+      background: linear-gradient(180deg, #fff 0%, #fff9fb 100%);
+      border-color: #e7ced8;
+    }
+
+    .graph-font-control {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) 90px auto auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .graph-font-control input[type="range"] {
+      width: 100%;
+      accent-color: var(--main);
+      cursor: pointer;
+    }
+
+    .graph-font-control input[type="number"] {
+      width: 90px;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      font: inherit;
+      text-align: center;
+    }
+
+    .graph-font-value {
+      min-width: 64px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--main);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+
+    .graph-bold-toggle {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border: 1px solid #d9c3cc;
+      border-radius: 8px;
+      background: #fff;
+      color: #5a3141;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .graph-bold-toggle input {
+      accent-color: var(--main);
+    }
+
+    .compare-card {
+      margin: 0 0 18px;
+      padding: 18px;
+      border: 1px solid #dfced5;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fff 0%, #fff9fb 100%);
+      box-shadow: 0 5px 16px rgba(92, 28, 55, 0.045);
+    }
+
+    .compare-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .compare-head h3 {
+      margin: 0 0 5px;
+      color: var(--main);
+      font-size: 17px;
+    }
+
+    .compare-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .compare-inputs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(130px, 180px));
+      gap: 10px;
+    }
+
+    .compare-direction.up { color: #087f3d; font-weight: 900; }
+    .compare-direction.down { color: #b42318; font-weight: 900; }
+    .compare-direction.flat { color: #666; font-weight: 900; }
+
+    #voltageCompareTable {
+      max-height: 420px;
+    }
+
+    @media (max-width: 720px) {
+      .graph-font-control {
+        grid-template-columns: 1fr 82px;
+      }
+      .graph-bold-toggle {
+        grid-column: 1 / -1;
+        justify-self: start;
+      }
+      .compare-inputs {
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+      }
+      .graph-font-value {
+        grid-column: 1 / -1;
+        justify-self: start;
+      }
     }
 
   </style>
@@ -1329,6 +1469,20 @@
             <label>Log L</label><input id="logL" type="checkbox" onchange="drawPlots()">
           </div>
         </div>
+
+        <div class="scale-box graph-font-box">
+          <h4>Graph Font Size</h4>
+          <div class="graph-font-control">
+            <input id="graphFontSize" type="range" min="9" max="30" step="1" value="15"
+                   oninput="setGraphFontSize(this.value)" aria-label="Graph font size slider">
+            <input id="graphFontSizeNumber" type="number" min="9" max="30" step="1" value="15"
+                   oninput="setGraphFontSize(this.value)" aria-label="Graph font size number">
+            <span id="graphFontSizeValue" class="graph-font-value">15 px</span>
+            <label class="graph-bold-toggle" title="그래프의 제목·축·눈금·범례·주석을 굵게 표시">
+              <input id="graphFontBold" type="checkbox" onchange="setGraphBold(this.checked)"> Bold
+            </label>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1368,6 +1522,27 @@
         <input id="statLuminances" type="hidden" value="">
       </div>
     </div>
+
+    <section class="compare-card">
+      <div class="compare-head">
+        <div>
+          <h3>Voltage A ↔ B : J / L 증감 비교</h3>
+          <p>두 전압에서 각 그룹의 평균 Current Density와 Luminance를 보간하고, 절대 증감량과 증감률을 비교합니다.</p>
+        </div>
+        <div class="compare-inputs">
+          <div class="field">
+            <label for="compareVoltageA">Voltage A (V)</label>
+            <input id="compareVoltageA" type="number" value="3" step="0.1" oninput="updateVoltageComparison()">
+          </div>
+          <div class="field">
+            <label for="compareVoltageB">Voltage B (V)</label>
+            <input id="compareVoltageB" type="number" value="5" step="0.1" oninput="updateVoltageComparison()">
+          </div>
+        </div>
+      </div>
+      <div id="voltageCompareStatus" class="notice" style="margin-bottom:10px;">IVL 데이터를 업로드하면 두 전압의 J·L 증감 비교표를 생성합니다.</div>
+      <div id="voltageCompareTable" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
+    </section>
 
     <div class="stats-visual-toolbar">
       <div class="field">
@@ -1634,6 +1809,7 @@
     luminanceEqe: [],
     individual: []
   };
+  let voltageComparisonCache = [];
   const statisticsTargetOptions = { voltage: [], current: [], luminance: [] };
   const statisticsTargetConfig = {
     voltage: { dataKey: 'V', pairedKey: ['J', 'L'], selectId: 'statVoltageSelect', rangeId: 'statVoltageRange', valueId: 'statVoltageValue', hiddenId: 'statVoltages', unit: 'V', preferred: 3 },
@@ -2091,56 +2267,301 @@
     };
   }
 
+  function getGraphFontSize() {
+    const el = document.getElementById('graphFontSize');
+    const value = Number(el?.value);
+    return Number.isFinite(value) ? Math.min(30, Math.max(9, value)) : 15;
+  }
+
+  function isGraphBold() {
+    return Boolean(document.getElementById('graphFontBold')?.checked);
+  }
+
+  function graphFontFamily() {
+    return isGraphBold()
+      ? 'Arial Black, Arial, Noto Sans KR, sans-serif'
+      : 'Arial, Noto Sans KR, sans-serif';
+  }
+
+  function graphFontMetrics() {
+    const base = getGraphFontSize();
+    return {
+      base,
+      axisTitle: Math.min(34, base + 2),
+      tick: Math.max(8, base - 1),
+      legend: Math.max(8, base - 3),
+      annotation: Math.max(8, base - 5)
+    };
+  }
+
+  function squarePlotIds() {
+    return ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8', 'plot9'];
+  }
+
+  function lockSquarePlot(plotOrId) {
+    const el = typeof plotOrId === 'string' ? document.getElementById(plotOrId) : plotOrId;
+    if (!el) return 0;
+
+    // Width is controlled by the responsive grid/card. Height is explicitly
+    // set to exactly the same number so Plotly cannot stretch the SVG.
+    const width = Math.max(0, Math.round(el.getBoundingClientRect().width || el.clientWidth || 0));
+    if (width < 40) return width;
+
+    if (Math.abs((el.getBoundingClientRect().height || 0) - width) > 1) {
+      el.style.setProperty('height', `${width}px`, 'important');
+      el.style.setProperty('min-height', `${width}px`, 'important');
+      el.style.setProperty('max-height', `${width}px`, 'important');
+    }
+    return width;
+  }
+
+  function syncGraphBoldClass(plotOrId) {
+    const el = typeof plotOrId === 'string' ? document.getElementById(plotOrId) : plotOrId;
+    if (!el) return;
+    el.classList.toggle('graph-text-bold', isGraphBold());
+  }
+
+  function applyGlobalGraphFont(layout) {
+    if (!layout) return layout;
+    const sizes = graphFontMetrics();
+    const family = graphFontFamily();
+    const maxTicks = Math.max(4, Math.round(11 - Math.max(0, sizes.base - 12) / 3));
+    const standoff = Math.max(10, Math.round(sizes.base * 0.8));
+
+    layout.font = {
+      ...(layout.font || {}),
+      family,
+      size: sizes.base
+    };
+
+    ['xaxis', 'yaxis', 'xaxis2', 'yaxis2', 'xaxis3', 'yaxis3'].forEach(axisName => {
+      const axis = layout[axisName];
+      if (!axis) return;
+
+      // automargin + fewer ticks prevents enlarged text from being clipped or
+      // colliding with adjacent titles/tick labels.
+      axis.automargin = true;
+      if (!axis.nticks) axis.nticks = maxTicks;
+      axis.tickfont = { ...(axis.tickfont || {}), family, size: sizes.tick };
+      if (axis.title) {
+        axis.title = {
+          ...axis.title,
+          standoff: axis.title.standoff ?? standoff,
+          font: { ...(axis.title.font || {}), family, size: sizes.axisTitle }
+        };
+      }
+    });
+
+    if (layout.legend) {
+      layout.legend = {
+        ...layout.legend,
+        font: { ...(layout.legend.font || {}), family, size: sizes.legend }
+      };
+    }
+
+    if (Array.isArray(layout.annotations)) {
+      layout.annotations = layout.annotations.map(annotation => ({
+        ...annotation,
+        font: { ...(annotation.font || {}), family, size: sizes.annotation }
+      }));
+    }
+
+    return layout;
+  }
+
+  function preparePlotLayout(layout, plotId, legendCount = 0, hasRightAxis = false) {
+    if (!layout) return layout;
+    const sizes = graphFontMetrics();
+    const size = lockSquarePlot(plotId);
+
+    applyGlobalGraphFont(layout);
+    syncGraphBoldClass(plotId);
+
+    // Explicit width = height: trace count, browser zoom and Plotly autosize can
+    // no longer turn the SVG into a wide rectangle.
+    if (size >= 40) {
+      layout.autosize = false;
+      layout.width = size;
+      layout.height = size;
+    }
+
+    const current = layout.margin || {};
+    const axisPad = Math.min(118, Math.max(68, 40 + sizes.axisTitle * 1.5));
+    const bottomMin = Math.min(128, Math.max(72, 42 + sizes.axisTitle * 1.55));
+    let left = Math.max(Number(current.l) || 0, axisPad);
+    let right = Math.max(Number(current.r) || 0, hasRightAxis ? axisPad + 14 : 58);
+    let top = Math.max(58, Math.min(88, 48 + sizes.base * 1.2));
+    let bottom = Math.max(Number(current.b) || 0, bottomMin);
+
+    // With many samples, a horizontal legend steals vertical plot area. Use a
+    // vertical scrollable legend in the right margin instead. This keeps the
+    // data axes square and prevents large fonts from covering the graph.
+    if (layout.showlegend !== false && layout.legend && legendCount > 0 && size >= 40) {
+      const legendPad = Math.min(
+        Math.round(size * 0.34),
+        Math.max(126, 54 + sizes.legend * 7.5)
+      );
+      right = Math.max(right, (hasRightAxis ? axisPad + 34 : 70) + legendPad);
+      layout.legend = {
+        ...layout.legend,
+        orientation: 'v',
+        x: hasRightAxis ? 1.10 : 1.03,
+        y: 1,
+        xanchor: 'left',
+        yanchor: 'top',
+        bgcolor: 'rgba(255,255,255,0.90)',
+        borderwidth: 0,
+        tracegroupgap: 3,
+        itemwidth: 30,
+        // Newer Plotly versions honor maxheight; older versions simply ignore it.
+        maxheight: 0.92
+      };
+    }
+
+    // Keep the actual axes rectangle square as well as the outer SVG:
+    // outer W=H, therefore inner W=H when L+R = T+B.
+    const horizontalMargin = left + right;
+    const minVertical = top + bottom;
+    if (horizontalMargin > minVertical) {
+      const extra = horizontalMargin - minVertical;
+      top += Math.floor(extra * 0.36);
+      bottom += Math.ceil(extra * 0.64);
+    } else if (minVertical > horizontalMargin) {
+      const extra = minVertical - horizontalMargin;
+      left += Math.floor(extra * 0.45);
+      right += Math.ceil(extra * 0.55);
+    }
+
+    // Prevent pathological margins on very small windows while retaining a
+    // meaningful square data region.
+    if (size >= 40) {
+      const maxTotal = Math.round(size * 0.70);
+      const hTotal = left + right;
+      if (hTotal > maxTotal) {
+        const scale = maxTotal / hTotal;
+        left = Math.max(54, Math.round(left * scale));
+        right = Math.max(54, Math.round(right * scale));
+        const target = left + right;
+        const tShare = top / Math.max(1, top + bottom);
+        top = Math.max(48, Math.round(target * tShare));
+        bottom = Math.max(54, target - top);
+      }
+    }
+
+    layout.margin = {
+      l: left,
+      r: right,
+      t: top,
+      b: bottom,
+      pad: 4,
+      autoexpand: false
+    };
+
+    ['xaxis', 'yaxis', 'xaxis2', 'yaxis2', 'xaxis3', 'yaxis3'].forEach(axisName => {
+      const axis = layout[axisName];
+      if (!axis) return;
+      axis.automargin = false;
+      if (axis.type === 'log') {
+        // Label decades only. Minor 2/5 labels are the first thing to collide
+        // when the graph font is enlarged.
+        axis.dtick = 1;
+      }
+      if (axis.tickmode === 'array' && sizes.base >= 19) {
+        axis.tickangle = sizes.base >= 25 ? -45 : -30;
+      }
+    });
+
+    return layout;
+  }
+
+  function setGraphFontSize(value) {
+    let size = Math.round(Number(value));
+    if (!Number.isFinite(size)) return;
+    size = Math.min(30, Math.max(9, size));
+
+    const slider = document.getElementById('graphFontSize');
+    const number = document.getElementById('graphFontSizeNumber');
+    const label = document.getElementById('graphFontSizeValue');
+    if (slider) slider.value = size;
+    if (number) number.value = size;
+    if (label) label.textContent = `${size} px`;
+
+    redrawAllGraphsForTypography();
+  }
+
+  function setGraphBold(checked) {
+    const control = document.getElementById('graphFontBold');
+    if (control) control.checked = Boolean(checked);
+    squarePlotIds().forEach(syncGraphBoldClass);
+    redrawAllGraphsForTypography();
+  }
+
+  function redrawAllGraphsForTypography() {
+    try { drawPlots(); } catch (e) { console.debug('IVL typography redraw skipped', e); }
+    try { drawStatisticsPlots(); } catch (e) { console.debug('Statistics typography redraw skipped', e); }
+    try { drawJvCurves(); } catch (e) { console.debug('J-V typography redraw skipped', e); }
+    try { drawJvStatistics(); } catch (e) { console.debug('J-V statistics typography redraw skipped', e); }
+    setTimeout(resizeAllPlots, 80);
+  }
+
   function baseLayout(xTitle, yTitle) {
+    const sizes = graphFontMetrics();
+    const family = graphFontFamily();
     return {
       autosize: true,
       margin: {
-        l: 95,
-        r: 95,
-        t: 80,
-        b: 80
+        l: 72,
+        r: 58,
+        t: 68,
+        b: 72,
+        pad: 4,
+        autoexpand: true
       },
       paper_bgcolor: '#ffffff',
       plot_bgcolor: '#ffffff',
       font: {
-        family: 'Arial, Noto Sans KR, sans-serif',
-        size: 15
+        family,
+        size: sizes.base
       },
       xaxis: {
         title: {
           text: xTitle,
-          font: { size: 17 }
+          standoff: Math.max(10, Math.round(sizes.base * 0.8)),
+          font: { family, size: sizes.axisTitle }
         },
+        automargin: true,
         showgrid: true,
         gridcolor: '#e8e8e8',
         zeroline: false,
         linecolor: '#333',
         mirror: true,
         ticks: 'inside',
-        tickfont: { size: 14 }
+        tickfont: { family, size: sizes.tick }
       },
       yaxis: {
         title: {
           text: yTitle,
-          font: { size: 17 }
+          standoff: Math.max(10, Math.round(sizes.base * 0.8)),
+          font: { family, size: sizes.axisTitle }
         },
+        automargin: true,
         showgrid: true,
         gridcolor: '#e8e8e8',
         zeroline: false,
         linecolor: '#333',
         mirror: true,
         ticks: 'inside',
-        tickfont: { size: 14 }
+        tickfont: { family, size: sizes.tick }
       },
       showlegend: true,
       legend: {
-        orientation: 'h',
-        x: 0.5,
-        y: 1.16,
-        xanchor: 'center',
-        yanchor: 'bottom',
-        font: { size: 12 },
-        bgcolor: 'rgba(255,255,255,0)'
+        orientation: 'v',
+        x: 1.03,
+        y: 1,
+        xanchor: 'left',
+        yanchor: 'top',
+        font: { family, size: sizes.legend },
+        bgcolor: 'rgba(255,255,255,0.90)'
       }
     };
   }
@@ -2173,36 +2594,57 @@
   }
 
   function resizeAllPlots() {
-    ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8', 'plot9'].forEach(id => {
+    squarePlotIds().forEach(id => {
       const el = document.getElementById(id);
-      if (el && el.data) {
-        Plotly.Plots.resize(el);
+      if (!el) return;
+      const size = lockSquarePlot(el);
+      syncGraphBoldClass(el);
+      if (el.data && size >= 40) {
+        // Relayout both dimensions together; this remains stable under browser
+        // zoom and when a two-column grid changes width.
+        Plotly.relayout(el, { width: size, height: size, autosize: false })
+          .catch?.(() => {});
       }
     });
   }
 
-  window.addEventListener('resize', resizeAllPlots);
+  let squareResizeRaf = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(squareResizeRaf);
+    squareResizeRaf = requestAnimationFrame(resizeAllPlots);
+  });
 
-  // Keep Plotly synchronized with the CSS 1:1 plot boxes, including browser zoom
-  // and responsive grid changes that do not always emit a reliable resize event.
   const plotResizeObserver = ('ResizeObserver' in window)
     ? new ResizeObserver(entries => {
-        entries.forEach(entry => {
-          const el = entry.target;
-          if (el && el.data) Plotly.Plots.resize(el);
+        cancelAnimationFrame(squareResizeRaf);
+        squareResizeRaf = requestAnimationFrame(() => {
+          entries.forEach(entry => {
+            const el = entry.target;
+            const size = lockSquarePlot(el);
+            syncGraphBoldClass(el);
+            if (el && el.data && size >= 40) {
+              Plotly.relayout(el, { width: size, height: size, autosize: false })
+                .catch?.(() => {});
+            }
+          });
         });
       })
     : null;
 
   function observeSquarePlots() {
-    if (!plotResizeObserver) return;
-    ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8', 'plot9'].forEach(id => {
+    squarePlotIds().forEach(id => {
       const el = document.getElementById(id);
-      if (el) plotResizeObserver.observe(el);
+      if (!el) return;
+      lockSquarePlot(el);
+      syncGraphBoldClass(el);
+      if (plotResizeObserver) plotResizeObserver.observe(el);
     });
   }
 
-  window.addEventListener('DOMContentLoaded', observeSquarePlots);
+  window.addEventListener('DOMContentLoaded', () => {
+    observeSquarePlots();
+    setTimeout(resizeAllPlots, 0);
+  });
 
   function finitePairs(xValues, yValues) {
     const pairs = [];
@@ -2323,7 +2765,7 @@
     layout1.yaxis2 = {
       title: {
         text: 'Luminance (cd/m²)',
-        font: { size: 17 }
+        font: { size: graphFontMetrics().axisTitle }
       },
       overlaying: 'y',
       side: 'right',
@@ -2331,7 +2773,8 @@
       showgrid: false,
       linecolor: '#333',
       ticks: 'inside',
-      tickfont: { size: 14 }
+      tickfont: { size: graphFontMetrics().tick },
+      automargin: true
     };
 
     if (logJ) layout1.yaxis.type = 'log';
@@ -2345,14 +2788,15 @@
     layout2.yaxis2 = {
       title: {
         text: 'Power Efficiency (lm/W)',
-        font: { size: 17 }
+        font: { size: graphFontMetrics().axisTitle }
       },
       overlaying: 'y',
       side: 'right',
       showgrid: false,
       linecolor: '#333',
       ticks: 'inside',
-      tickfont: { size: 14 }
+      tickfont: { size: graphFontMetrics().tick },
+      automargin: true
     };
 
     if (logL) layout2.xaxis.type = 'log';
@@ -2374,9 +2818,13 @@
       scrollZoom: true
     };
 
-    Plotly.react('plot1', traces1, layout1, config);
-    Plotly.react('plot2', traces2, layout2, config);
-    Plotly.react('plot3', traces3, layout3, config);
+    preparePlotLayout(layout1, 'plot1', traces1.filter(trace => trace.showlegend !== false && trace.name).length, true);
+    preparePlotLayout(layout2, 'plot2', traces2.filter(trace => trace.showlegend !== false && trace.name).length, true);
+    preparePlotLayout(layout3, 'plot3', traces3.filter(trace => trace.showlegend !== false && trace.name).length, false);
+
+    Plotly.react('plot1', traces1, layout1, { ...config, responsive: false });
+    Plotly.react('plot2', traces2, layout2, { ...config, responsive: false });
+    Plotly.react('plot3', traces3, layout3, { ...config, responsive: false });
 
     setTimeout(resizeAllPlots, 80);
   }
@@ -2819,7 +3267,9 @@
         line: { color: '#777', width: 1.5, dash: 'dot' }
       }];
     }
-    Plotly.react('plot4', traces, layout, { responsive: true, displayModeBar: true, scrollZoom: true });
+    preparePlotLayout(layout, 'plot4', traces.filter(trace => trace.showlegend !== false && trace.name).length, false);
+    Plotly.react('plot4', traces, layout, { responsive: false, displayModeBar: true, scrollZoom: true });
+    setTimeout(() => resizeAllPlots(), 0);
   }
 
   function drawStandaloneJv() {
@@ -2998,6 +3448,127 @@
       </table>`;
   }
 
+  function meanFinite(values) {
+    const finite = values.map(Number).filter(Number.isFinite);
+    return finite.length ? finite.reduce((sum, value) => sum + value, 0) / finite.length : NaN;
+  }
+
+  function pairedMetricMeans(samples, yKey, voltageA, voltageB) {
+    const pairs = [];
+    samples.forEach(sample => {
+      const data = masterData[sample];
+      if (!data) return;
+      const a = interpolateSeries(data.V, data[yKey], voltageA);
+      const b = interpolateSeries(data.V, data[yKey], voltageB);
+      if (Number.isFinite(a) && Number.isFinite(b)) pairs.push({ sample, a, b });
+    });
+    return {
+      a: meanFinite(pairs.map(pair => pair.a)),
+      b: meanFinite(pairs.map(pair => pair.b)),
+      n: pairs.length,
+      pairs
+    };
+  }
+
+  function changePercent(before, after) {
+    if (!Number.isFinite(before) || !Number.isFinite(after) || Math.abs(before) < 1e-15) return NaN;
+    return (after - before) / Math.abs(before) * 100;
+  }
+
+  function changeDirectionHtml(delta, percent) {
+    if (!Number.isFinite(delta)) return '–';
+    const cls = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+    const arrow = delta > 0 ? '↑' : delta < 0 ? '↓' : '→';
+    const pct = Number.isFinite(percent) ? `${percent >= 0 ? '+' : ''}${formatNumber(percent)}%` : '–';
+    return `<span class="compare-direction ${cls}">${arrow} ${pct}</span>`;
+  }
+
+  function updateVoltageComparison() {
+    const table = document.getElementById('voltageCompareTable');
+    const status = document.getElementById('voltageCompareStatus');
+    if (!table || !status) return;
+
+    const voltageA = Number(document.getElementById('compareVoltageA')?.value);
+    const voltageB = Number(document.getElementById('compareVoltageB')?.value);
+    if (!Number.isFinite(voltageA) || !Number.isFinite(voltageB)) {
+      voltageComparisonCache = [];
+      status.textContent = 'Voltage A와 B를 숫자로 입력해주세요.';
+      table.innerHTML = '<div class="empty-state">두 전압을 입력해주세요.</div>';
+      return;
+    }
+
+    const groups = analysisGroups();
+    if (!groups.length) {
+      voltageComparisonCache = [];
+      status.textContent = 'IVL 데이터를 업로드하고 비교할 샘플을 선택해주세요.';
+      table.innerHTML = '<div class="empty-state">비교할 샘플이 없습니다.</div>';
+      return;
+    }
+
+    const rows = [];
+    groups.forEach(group => {
+      const j = pairedMetricMeans(group.samples, 'J', voltageA, voltageB);
+      const l = pairedMetricMeans(group.samples, 'L', voltageA, voltageB);
+      if (!j.n && !l.n) return;
+
+      const deltaJ = Number.isFinite(j.a) && Number.isFinite(j.b) ? j.b - j.a : NaN;
+      const deltaL = Number.isFinite(l.a) && Number.isFinite(l.b) ? l.b - l.a : NaN;
+      rows.push({
+        Group: group.name,
+        Voltage_A_V: voltageA,
+        Voltage_B_V: voltageB,
+        J_A_mA_cm2: j.a,
+        J_B_mA_cm2: j.b,
+        Delta_J_mA_cm2: deltaJ,
+        J_Change_pct: changePercent(j.a, j.b),
+        L_A_cd_m2: l.a,
+        L_B_cd_m2: l.b,
+        Delta_L_cd_m2: deltaL,
+        L_Change_pct: changePercent(l.a, l.b),
+        N_J_paired: j.n,
+        N_L_paired: l.n
+      });
+    });
+    voltageComparisonCache = rows;
+
+    if (!rows.length) {
+      status.textContent = `${formatNumber(voltageA)} V와 ${formatNumber(voltageB)} V를 모두 포함하는 데이터가 없습니다.`;
+      table.innerHTML = '<div class="empty-state">두 전압에서 동시에 보간 가능한 J/L 데이터가 없습니다.</div>';
+      return;
+    }
+
+    const th = [
+      'Group',
+      `J @ ${formatNumber(voltageA)} V`,
+      `J @ ${formatNumber(voltageB)} V`,
+      'ΔJ', 'J 증감률',
+      `L @ ${formatNumber(voltageA)} V`,
+      `L @ ${formatNumber(voltageB)} V`,
+      'ΔL', 'L 증감률',
+      'N (J/L)'
+    ];
+    const body = rows.map(row => `
+      <tr>
+        <td>${escapeHtml(row.Group)}</td>
+        <td>${formatNumber(row.J_A_mA_cm2)}</td>
+        <td>${formatNumber(row.J_B_mA_cm2)}</td>
+        <td>${Number.isFinite(row.Delta_J_mA_cm2) ? (row.Delta_J_mA_cm2 >= 0 ? '+' : '') + formatNumber(row.Delta_J_mA_cm2) : '–'}</td>
+        <td>${changeDirectionHtml(row.Delta_J_mA_cm2, row.J_Change_pct)}</td>
+        <td>${formatNumber(row.L_A_cd_m2)}</td>
+        <td>${formatNumber(row.L_B_cd_m2)}</td>
+        <td>${Number.isFinite(row.Delta_L_cd_m2) ? (row.Delta_L_cd_m2 >= 0 ? '+' : '') + formatNumber(row.Delta_L_cd_m2) : '–'}</td>
+        <td>${changeDirectionHtml(row.Delta_L_cd_m2, row.L_Change_pct)}</td>
+        <td>${row.N_J_paired}/${row.N_L_paired}</td>
+      </tr>`).join('');
+
+    table.innerHTML = `
+      <table class="data-table">
+        <thead><tr>${th.map(label => `<th>${escapeHtml(label)}</th>`).join('')}</tr></thead>
+        <tbody>${body}</tbody>
+      </table>`;
+    status.textContent = `${formatNumber(voltageA)} V → ${formatNumber(voltageB)} V · Δ = B − A · 증감률 = (B − A) / |A| × 100 · 각 그룹에서 두 전압 모두 유효한 paired sample만 사용`;
+  }
+
   function updateAllStatistics() {
     const voltageTargets = parseTargetList('statVoltages');
     const currentTargets = parseTargetList('statCurrentDensities');
@@ -3038,6 +3609,7 @@
     renderStatsTable('tableCurrentEqe', statisticsCache.currentEqe, 'J (mA/cm²)', 'EQE (%)');
     renderStatsTable('tableMaxLuminance', statisticsCache.maxLuminance, '', 'Lmax (cd/m²)');
     renderStatsTable('tableLuminanceEqe', statisticsCache.luminanceEqe, 'Luminance (cd/m²)', 'EQE (%)');
+    updateVoltageComparison();
     drawStatisticsPlots();
   }
 
@@ -3418,8 +3990,9 @@
     layout.yaxis = { ...layout.yaxis, rangemode: 'tozero' };
     try {
       Plotly.purge(plotId);
+      preparePlotLayout(layout, plotId, 0, false);
       const renderResult = Plotly.newPlot(plotId, traces, layout, {
-        responsive: true,
+        responsive: false,
         displayModeBar: true,
         scrollZoom: true
       });
@@ -3638,11 +4211,13 @@
     };
     layout.yaxis = { ...layout.yaxis, rangemode: 'tozero' };
 
+    preparePlotLayout(layout, 'plot5', 0, false);
     Plotly.react(plot, traces, layout, {
-      responsive: true,
+      responsive: false,
       displayModeBar: true,
       scrollZoom: true
     });
+    setTimeout(() => resizeAllPlots(), 0);
     renderStatsTable('ivStatsTable', statsRows, 'Voltage (V)', 'J (mA/cm²)');
   }
 
@@ -3821,6 +4396,7 @@
       ['Stats_J_to_EQE', statisticsCache.currentEqe],
       ['Stats_Max_L', statisticsCache.maxLuminance],
       ['Stats_L_to_EQE', statisticsCache.luminanceEqe],
+      ['Voltage_Comparison', voltageComparisonCache],
       ['Stats_Individual', statisticsCache.individual]
     ];
     statisticSheets.forEach(([sheetName, rows]) => {
