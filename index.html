@@ -319,9 +319,102 @@
       .hero h1{font-size:32px}
       .building{display:none}
     }
+
+    /* Password gate */
+    .password-gate{
+      position:fixed;
+      inset:0;
+      z-index:99999;
+      display:grid;
+      place-items:center;
+      padding:24px;
+      background:linear-gradient(135deg,#f7f7f9 0%,#fff4f8 100%);
+    }
+    .password-gate.hidden{display:none;}
+    .password-box{
+      width:min(430px,100%);
+      padding:36px 32px;
+      border:1px solid #ead5de;
+      border-radius:18px;
+      background:#fff;
+      box-shadow:0 22px 60px rgba(90,0,35,.14);
+      text-align:center;
+    }
+    .password-lock{
+      width:64px;
+      height:64px;
+      margin:0 auto 20px;
+      border-radius:16px;
+      display:grid;
+      place-items:center;
+      background:var(--soft);
+      color:var(--main);
+      font-size:30px;
+      font-weight:900;
+    }
+    .password-box h1{
+      margin:0 0 10px;
+      color:var(--main);
+      font-size:25px;
+      letter-spacing:-.4px;
+    }
+    .password-box p{
+      margin:0 0 22px;
+      color:var(--muted);
+      font-size:14px;
+      line-height:1.55;
+    }
+    .password-input-wrap{
+      display:grid;
+      grid-template-columns:1fr auto;
+      gap:9px;
+    }
+    #sitePassword{
+      width:100%;
+      min-width:0;
+      padding:14px 15px;
+      border:1px solid #d9d9df;
+      border-radius:9px;
+      font:inherit;
+      outline:none;
+    }
+    #sitePassword:focus{
+      border-color:var(--main);
+      box-shadow:0 0 0 3px rgba(160,0,59,.10);
+    }
+    .password-submit{
+      border:0;
+      border-radius:9px;
+      padding:0 21px;
+      background:linear-gradient(180deg,var(--main),var(--main-dark));
+      color:#fff;
+      font-weight:800;
+      cursor:pointer;
+    }
+    .password-error{
+      min-height:20px;
+      margin-top:12px;
+      color:#b42318;
+      font-size:13px;
+      font-weight:700;
+    }
+    body.locked{overflow:hidden;}
+
   </style>
 </head>
-<body>
+<body class="locked">
+  <div id="passwordGate" class="password-gate" role="dialog" aria-modal="true" aria-labelledby="passwordTitle">
+    <div class="password-box">
+      <div class="password-lock">▣</div>
+      <h1 id="passwordTitle">OLED Data Analysis</h1>
+      <p>접속하려면 비밀번호를 입력해주세요.</p>
+      <div class="password-input-wrap">
+        <input id="sitePassword" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
+        <button class="password-submit" type="button" onclick="unlockSite()">Enter</button>
+      </div>
+      <div id="passwordError" class="password-error" aria-live="polite"></div>
+    </div>
+  </div>
   <div class="app">
     <aside>
       <div class="brand">
@@ -453,5 +546,42 @@
       <footer>© 2025 OLED Data Analysis. made by Kyo-Cheol Kang.</footer>
     </main>
   </div>
+
+  <script>
+    (function(){
+      const PASSWORD = 'DIANA3671*';
+      const SESSION_KEY = 'oledDataAnalysisUnlocked';
+
+      window.unlockSite = function(){
+        const input = document.getElementById('sitePassword');
+        const error = document.getElementById('passwordError');
+        if (input.value === PASSWORD) {
+          sessionStorage.setItem(SESSION_KEY, '1');
+          document.getElementById('passwordGate').classList.add('hidden');
+          document.body.classList.remove('locked');
+          error.textContent = '';
+        } else {
+          error.textContent = '비밀번호가 올바르지 않습니다.';
+          input.select();
+          input.focus();
+        }
+      };
+
+      document.addEventListener('DOMContentLoaded', function(){
+        const gate = document.getElementById('passwordGate');
+        const input = document.getElementById('sitePassword');
+        if (sessionStorage.getItem(SESSION_KEY) === '1') {
+          gate.classList.add('hidden');
+          document.body.classList.remove('locked');
+        } else {
+          setTimeout(() => input.focus(), 0);
+        }
+        input.addEventListener('keydown', function(e){
+          if (e.key === 'Enter') window.unlockSite();
+        });
+      });
+    })();
+  </script>
+
 </body>
 </html>
