@@ -1114,6 +1114,31 @@
         grid-template-columns: repeat(2, 1fr);
       }
     }
+
+
+    /* ===== Square plot layout =====
+       Keep every Plotly chart at a 1:1 aspect ratio regardless of
+       browser width or zoom level. */
+    .chart-grid .card:first-child {
+      grid-column: auto;
+    }
+
+    .plot,
+    .stats-plot,
+    #plot4,
+    #plot5 {
+      width: 100%;
+      height: auto !important;
+      min-height: 0 !important;
+      aspect-ratio: 1 / 1;
+    }
+
+    .js-plotly-plot,
+    .js-plotly-plot .plot-container,
+    .js-plotly-plot .svg-container {
+      max-width: 100%;
+    }
+
   </style>
 </head>
 
@@ -2132,7 +2157,7 @@
       format: 'png',
       filename: filename.replace(/\.png$/i, ''),
       width: 1800,
-      height: 1300,
+      height: 1800,
       scale: 3
     });
   }
@@ -2157,6 +2182,27 @@
   }
 
   window.addEventListener('resize', resizeAllPlots);
+
+  // Keep Plotly synchronized with the CSS 1:1 plot boxes, including browser zoom
+  // and responsive grid changes that do not always emit a reliable resize event.
+  const plotResizeObserver = ('ResizeObserver' in window)
+    ? new ResizeObserver(entries => {
+        entries.forEach(entry => {
+          const el = entry.target;
+          if (el && el.data) Plotly.Plots.resize(el);
+        });
+      })
+    : null;
+
+  function observeSquarePlots() {
+    if (!plotResizeObserver) return;
+    ['plot1', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6', 'plot7', 'plot8', 'plot9'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) plotResizeObserver.observe(el);
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', observeSquarePlots);
 
   function finitePairs(xValues, yValues) {
     const pairs = [];
