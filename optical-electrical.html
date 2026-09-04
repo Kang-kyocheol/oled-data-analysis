@@ -1526,8 +1526,8 @@
     <section class="compare-card">
       <div class="compare-head">
         <div>
-          <h3>Voltage A ↔ B : J / L 증감 비교</h3>
-          <p>두 전압에서 각 그룹의 평균 Current Density와 Luminance를 보간하고, 절대 증감량과 증감률을 비교합니다.</p>
+          <h3>Voltage A ↔ B : J / L / L÷J 비교</h3>
+          <p>두 전압에서 J와 L의 증감뿐 아니라 전류 대비 발광의 상대지표 L/J를 계산합니다. (L/J)A/(L/J)B가 1에 가까울수록 두 전압 사이의 상대적 발광 안정성이 높습니다.</p>
         </div>
         <div class="compare-inputs">
           <div class="field">
@@ -1540,7 +1540,7 @@
           </div>
         </div>
       </div>
-      <div id="voltageCompareStatus" class="notice" style="margin-bottom:10px;">IVL 데이터를 업로드하면 두 전압의 J·L 증감 비교표를 생성합니다.</div>
+      <div id="voltageCompareStatus" class="notice" style="margin-bottom:10px;">IVL 데이터를 업로드하면 두 전압의 J·L 증감과 상대 L/J 안정성 비교표를 생성합니다. L/J는 동일 단위계 내 상대 비교용 지표입니다.</div>
       <div id="voltageCompareTable" class="table-wrap"><div class="empty-state">데이터를 업로드해주세요.</div></div>
     </section>
 
@@ -3470,6 +3470,46 @@
     };
   }
 
+  function pairedLJMeans(samples, voltageA, voltageB) {
+    const pairs = [];
+    samples.forEach(sample => {
+      const data = masterData[sample];
+      if (!data) return;
+
+      const jA = interpolateSeries(data.V, data.J, voltageA);
+      const jB = interpolateSeries(data.V, data.J, voltageB);
+      const lA = interpolateSeries(data.V, data.L, voltageA);
+      const lB = interpolateSeries(data.V, data.L, voltageB);
+
+      // L/J is used here as a relative optical-output-per-current-density index.
+      // Require J and L to be available for the same sample at both voltages.
+      if (![jA, jB, lA, lB].every(Number.isFinite)) return;
+      if (Math.abs(jA) < 1e-15 || Math.abs(jB) < 1e-15) return;
+
+      const ljA = lA / jA;
+      const ljB = lB / jB;
+      if (Number.isFinite(ljA) && Number.isFinite(ljB)) {
+        pairs.push({ sample, ljA, ljB });
+      }
+    });
+
+    return {
+      a: meanFinite(pairs.map(pair => pair.ljA)),
+      b: meanFinite(pairs.map(pair => pair.ljB)),
+      n: pairs.length,
+      pairs
+    };
+  }
+
+  function safeRatio(numerator, denominator) {
+    if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || Math.abs(denominator) < 1e-15) return NaN;
+    return numerator / denominator;
+  }
+
+  function stabilityDeviationPercent(ratio) {
+    return Number.isFinite(ratio) ? Math.abs(ratio - 1) * 100 : NaN;
+  }
+
   function changePercent(before, after) {
     if (!Number.isFinite(before) || !Number.isFinite(after) || Math.abs(before) < 1e-15) return NaN;
     return (after - before) / Math.abs(before) * 100;
@@ -3509,10 +3549,15 @@
     groups.forEach(group => {
       const j = pairedMetricMeans(group.samples, 'J', voltageA, voltageB);
       const l = pairedMetricMeans(group.samples, 'L', voltageA, voltageB);
-      if (!j.n && !l.n) return;
+      const lj = pairedLJMeans(group.samples, voltageA, voltageB);
+      if (!j.n && !l.n && !lj.n) return;
 
       const deltaJ = Number.isFinite(j.a) && Number.isFinite(j.b) ? j.b - j.a : NaN;
       const deltaL = Number.isFinite(l.a) && Number.isFinite(l.b) ? l.b - l.a : NaN;
+      const ljRatioAoverB = safeRatio(lj.a, lj.b);
+      const ljChangePct = changePercent(lj.a, lj.b);
+      const ljStabilityDeviationPct = stabilityDeviationPercent(ljRatioAoverB);
+
       rows.push({
         Group: group.name,
         Voltage_A_V: voltageA,
@@ -3525,15 +3570,21 @@
         L_B_cd_m2: l.b,
         Delta_L_cd_m2: deltaL,
         L_Change_pct: changePercent(l.a, l.b),
+        Relative_L_over_J_A: lj.a,
+        Relative_L_over_J_B: lj.b,
+        L_over_J_A_div_B: ljRatioAoverB,
+        L_over_J_Change_pct_B_vs_A: ljChangePct,
+        L_over_J_Stability_Deviation_pct: ljStabilityDeviationPct,
         N_J_paired: j.n,
-        N_L_paired: l.n
+        N_L_paired: l.n,
+        N_LJ_paired: lj.n
       });
     });
     voltageComparisonCache = rows;
 
     if (!rows.length) {
       status.textContent = `${formatNumber(voltageA)} V와 ${formatNumber(voltageB)} V를 모두 포함하는 데이터가 없습니다.`;
-      table.innerHTML = '<div class="empty-state">두 전압에서 동시에 보간 가능한 J/L 데이터가 없습니다.</div>';
+      table.innerHTML = '<div class="empty-state">두 전압에서 동시에 보간 가능한 J/L/L÷J 데이터가 없습니다.</div>';
       return;
     }
 
@@ -3545,7 +3596,12 @@
       `L @ ${formatNumber(voltageA)} V`,
       `L @ ${formatNumber(voltageB)} V`,
       'ΔL', 'L 증감률',
-      'N (J/L)'
+      `L/J @ ${formatNumber(voltageA)} V`,
+      `L/J @ ${formatNumber(voltageB)} V`,
+      '(L/J) A ÷ B',
+      'L/J 증감률 (B vs A)',
+      '안정성 편차 |A/B−1|',
+      'N (J/L/LJ)'
     ];
     const body = rows.map(row => `
       <tr>
@@ -3558,7 +3614,12 @@
         <td>${formatNumber(row.L_B_cd_m2)}</td>
         <td>${Number.isFinite(row.Delta_L_cd_m2) ? (row.Delta_L_cd_m2 >= 0 ? '+' : '') + formatNumber(row.Delta_L_cd_m2) : '–'}</td>
         <td>${changeDirectionHtml(row.Delta_L_cd_m2, row.L_Change_pct)}</td>
-        <td>${row.N_J_paired}/${row.N_L_paired}</td>
+        <td>${formatNumber(row.Relative_L_over_J_A)}</td>
+        <td>${formatNumber(row.Relative_L_over_J_B)}</td>
+        <td>${formatNumber(row.L_over_J_A_div_B)}</td>
+        <td>${Number.isFinite(row.L_over_J_Change_pct_B_vs_A) ? `${row.L_over_J_Change_pct_B_vs_A >= 0 ? '+' : ''}${formatNumber(row.L_over_J_Change_pct_B_vs_A)}%` : '–'}</td>
+        <td>${Number.isFinite(row.L_over_J_Stability_Deviation_pct) ? `${formatNumber(row.L_over_J_Stability_Deviation_pct)}%` : '–'}</td>
+        <td>${row.N_J_paired}/${row.N_L_paired}/${row.N_LJ_paired}</td>
       </tr>`).join('');
 
     table.innerHTML = `
