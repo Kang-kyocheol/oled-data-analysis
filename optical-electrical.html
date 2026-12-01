@@ -1379,6 +1379,27 @@
     @media (max-width: 520px) {
       .spectrum-cie-card { padding-inline: 12px; }
     }
+    #viewingAngleSection { scroll-margin-top: 84px; }
+    #viewingAngleSection [hidden], #viewingAngleNav[hidden] { display: none !important; }
+    .viewing-angle-controls {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: minmax(0, 1fr) minmax(160px, 270px);
+      margin-bottom: 14px;
+    }
+    .viewing-angle-controls .field { gap: 8px; }
+    .viewing-angle-sample-field > span { display: block; margin-bottom: 7px; font-weight: 700; font-size: 13px; }
+    .viewing-angle-controls .spectrum-sample-list { max-height: 126px; }
+    .viewing-angle-controls .spectrum-sample { padding: 4px 0; }
+    #viewingAngleSamples input[type="checkbox"] { flex: 0 0 auto; accent-color: var(--main); }
+    .viewing-angle-controls .spectrum-check { margin-top: 10px; font-size: 13px; }
+    #viewingAnglePlot { width: 100%; height: clamp(360px, 60vw, 500px); }
+    .viewing-angle-card { margin-bottom: 16px; }
+    @media (max-width: 720px) {
+      #viewingAngleSection { scroll-margin-top: 138px; }
+      .viewing-angle-controls { grid-template-columns: minmax(0, 1fr); }
+      .viewing-angle-card { padding-inline: 10px; }
+    }
   </style>
 </head>
 
@@ -1444,6 +1465,7 @@
     <div class="tabs">
       <button class="active" data-section="graphsSection" onclick="scrollToSection('graphsSection')">그래프</button>
       <button data-section="spectrumSection" onclick="scrollToSection('spectrumSection')">스펙트럼</button>
+      <button id="viewingAngleNav" data-section="viewingAngleSection" onclick="scrollToSection('viewingAngleSection')" hidden>시야각</button>
       <button data-section="statisticsSection" onclick="scrollToSection('statisticsSection')">통계표</button>
       <button data-section="ivAnalysisSection" onclick="scrollToSection('ivAnalysisSection')">단독 J–V 분석</button>
       <button onclick="selectAllSamples()">Select All</button>
@@ -1709,6 +1731,40 @@
         </div>
         <div class="table-wrap" id="spectrumPeakTable"></div>
       </div>
+    </section>
+
+    <section id="viewingAngleSection" aria-labelledby="viewingAngleTitle" hidden>
+      <div class="section-heading">
+        <div>
+          <h2 id="viewingAngleTitle">Viewing Angle</h2>
+          <p>CF 행에서 측정한 각도별 휘도, 효율, 색도를 비교합니다.</p>
+        </div>
+      </div>
+      <article class="card viewing-angle-card">
+        <div class="viewing-angle-controls">
+          <div class="viewing-angle-sample-field">
+            <span>샘플 선택</span>
+            <div id="viewingAngleSamples" class="sample-list spectrum-sample-list" role="group" aria-label="시야각 샘플"></div>
+          </div>
+          <div>
+            <div class="field">
+              <label for="viewingAngleMetric">표시 항목</label>
+              <select id="viewingAngleMetric"></select>
+            </div>
+            <label id="viewingAngleNormalizeLabel" class="spectrum-check">
+              <input id="viewingAngleNormalize" type="checkbox"> 0° 값으로 정규화
+            </label>
+          </div>
+        </div>
+        <div class="spectrum-result-heading">
+          <p id="viewingAngleStatus" class="spectrum-status" role="status"></p>
+          <div class="spectrum-toolbar">
+            <button class="action" id="viewingAngleSave" type="button">그림 저장 (PNG)</button>
+            <button class="action filled" id="viewingAngleExcel" type="button">Excel 추출</button>
+          </div>
+        </div>
+        <div id="viewingAnglePlot" aria-label="시야각에 따른 측정값 그래프"></div>
+      </article>
     </section>
 
     <div class="section-heading" id="statisticsSection">
@@ -2202,6 +2258,196 @@
     }
   }
 
+  const viewingAngleMetrics = [
+    { key: 'L', label: '휘도', axis: 'Luminance (cd/m²)', normalize: true, header: /^(?:L|LUMINANCE|휘도)(?:CDM2)?$/ },
+    { key: 'Lcos', label: '휘도 × cos θ', axis: 'Luminance × cos θ (cd/m²)', normalize: true, header: /^(?:L|LUMINANCE|휘도)(?:CDM2)?(?:COS|COSANGLE|COSΘ|COSθ)$/ },
+    { key: 'CE', label: '전류 효율', axis: 'Current efficiency (cd/A)', normalize: true, header: /^(?:CE|CURRENTEFFICIENCY|전류효율)(?:CDA)?$/ },
+    { key: 'PE', label: '전력 효율', axis: 'Power efficiency (lm/W)', normalize: true, header: /^(?:PE|POWEREFFICIENCY|전력효율)(?:LMW)?$/ },
+    { key: 'EQE', label: '외부양자효율 (EQE)', axis: 'EQE (%)', normalize: true, header: /^(?:EQE|EXTERNALQUANTUMEFFICIENCY|외부양자효율)$/ },
+    { key: 'J', label: '전류밀도', axis: 'Current density (mA/cm²)', normalize: true, header: /^(?:J|CURRENTDENSITY|전류밀도)(?:MACM2)?$/ },
+    { key: 'V', label: '측정 전압', axis: 'Voltage (V)', header: isVoltageHeader },
+    { key: 'x', label: 'CIE 1931 x', axis: 'CIE 1931 x', header: /^(?:CIE(?:1931)?X|1931X|XCHROMATICITY)$/ },
+    { key: 'y', label: 'CIE 1931 y', axis: 'CIE 1931 y', header: /^(?:CIE(?:1931)?Y|1931Y|YCHROMATICITY)$/ }
+  ];
+  const viewingAngleUI = Object.fromEntries(
+    ['Nav', 'Section', 'Samples', 'Metric', 'Normalize', 'NormalizeLabel', 'Plot', 'Status', 'Save', 'Excel']
+      .map(key => [key, document.getElementById('viewingAngle' + key)])
+  );
+  let viewingAngleSamples = [];
+  let viewingAngleDatasetVersion = 0;
+  let viewingAngleUploadVersion = 0;
+
+  function cfModeColumn(header) {
+    return header.findIndex(value => /^(?:MODE|MEASUREMENTMODE|측정모드)$/.test(normHeader(value)));
+  }
+
+  function parseViewingAngleRows(rows) {
+    const runs = [];
+    let columns = null;
+    let run = null;
+    for (const row of rows) {
+      const mode = cfModeColumn(row);
+      if (mode >= 0) {
+        const angle = row.findIndex(value =>
+          /^(?:VIEWINGANGLE|MEASUREMENTANGLE|ANGLE|시야각|측정각도|각도)(?:DEG(?:REE)?S?)?$/
+            .test(normHeader(value).replace(/[^A-Z0-9가-힣]/g, ''))
+        );
+        const metrics = viewingAngleMetrics.map(metric => [
+          metric.key,
+          row.findIndex(value => typeof metric.header === 'function'
+            ? metric.header(value)
+            : metric.header.test(normHeader(value).replace(/[^A-Z0-9가-힣Θθ]/g, '')))
+        ]).filter(([, index]) => index >= 0);
+        columns = angle >= 0 && metrics.length ? {
+          mode, angle, metrics, point: row.findIndex(value => /^(?:POINT|POINTNO|INDEX)$/.test(normHeader(value)))
+        } : null;
+        run = null;
+        continue;
+      }
+      if (!columns) continue;
+      const kind = normHeader(row[columns.mode]);
+      if (kind !== 'CF') {
+        if (kind) run = null;
+        continue;
+      }
+      const angle = spectrumNumber(String(row[columns.angle] ?? '').trim().replace(/\s*(?:\(°\)|°|deg)$/i, ''));
+      if (!Number.isFinite(angle)) continue;
+      const point = { angle, id: row[columns.point] ?? null };
+      for (const [key, index] of columns.metrics) {
+        const value = spectrumNumber(row[index]);
+        if (Number.isFinite(value)) point[key] = value;
+      }
+      if (!columns.metrics.some(([key]) => Number.isFinite(point[key]))) continue;
+      if (!run || (angle === 0 && run.some(entry => entry.angle === 0))) {
+        run = [];
+        runs.push(run);
+      }
+      run.push(point);
+    }
+    return runs.map(points => points.sort((a, b) => a.angle - b.angle));
+  }
+
+  function collectViewingAngle(batch, path, runs, sheet = '') {
+    if (!runs.length) return;
+    const base = measurementStem(path).replace(/[\\/]/g, ' / ');
+    const parts = path.replaceAll('\\', '/').split('/');
+    const folder = parts.slice(0, -1).join(' / ');
+    runs.forEach((points, index) => {
+      const name = runs.length === 1 ? base : base + ' · CF ' + (index + 1);
+      let label = name;
+      for (let suffix = 2; batch.some(sample => sample.label === label); suffix++) label = name + ' (' + suffix + ')';
+      batch.push({ label, path, sheet, folder, points });
+    });
+  }
+
+  function collectWorkbookViewingAngle(batch, path, workbook) {
+    workbook.SheetNames.filter(name => !isSpectrumSheet(name)).forEach(sheet => {
+      try {
+        collectViewingAngle(batch, path, parseViewingAngleRows(readSpectrumSheetRows(workbook, sheet)), sheet);
+      } catch (error) {
+        console.warn('CF skip:', path, sheet, error);
+      }
+    });
+  }
+
+  function publishViewingAngle(samples) {
+    viewingAngleSamples = samples;
+    viewingAngleDatasetVersion++;
+    viewingAngleUI.Section.hidden = !samples.length;
+    viewingAngleUI.Nav.hidden = !samples.length;
+    const folders = [...new Set(samples.map(sample => sample.folder || sample.label))];
+    const colorsByFolder = spectrumColorMap(folders);
+    const memberByFolder = new Map();
+    const choices = document.createDocumentFragment();
+    samples.forEach((sample, index) => {
+      const folder = sample.folder || sample.label;
+      const member = memberByFolder.get(folder) ?? 0;
+      sample.color = colorsByFolder.get(folder);
+      sample.marker = markers[member % markers.length];
+      sample.dash = spectrumDash(member);
+      memberByFolder.set(folder, member + 1);
+      const label = document.createElement('label');
+      label.className = 'spectrum-sample';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = String(index);
+      box.checked = true;
+      const name = document.createElement('span');
+      name.textContent = sample.label;
+      label.append(box, name);
+      choices.append(label);
+    });
+    viewingAngleUI.Samples.replaceChildren(choices);
+    const selected = viewingAngleUI.Metric.value;
+    const metrics = viewingAngleMetrics.filter(metric => samples.some(sample => sample.points.some(point => Number.isFinite(point[metric.key]))));
+    viewingAngleUI.Metric.replaceChildren(...metrics.map(metric => new Option(metric.label, metric.key)));
+    if (metrics.some(metric => metric.key === selected)) viewingAngleUI.Metric.value = selected;
+    drawViewingAngle();
+  }
+
+  function selectedViewingAngleSamples() {
+    return Array.from(viewingAngleUI.Samples.querySelectorAll('input:checked'), input => viewingAngleSamples[Number(input.value)]);
+  }
+
+  function drawViewingAngle() {
+    const samples = selectedViewingAngleSamples();
+    const metric = viewingAngleMetrics.find(item => item.key === viewingAngleUI.Metric.value);
+    viewingAngleUI.NormalizeLabel.hidden = !metric?.normalize;
+    const normalize = Boolean(metric?.normalize && viewingAngleUI.Normalize.checked);
+    const traces = [];
+    for (const sample of metric ? samples : []) {
+      const zero = sample.points.find(point => point.angle === 0 && Number.isFinite(point[metric.key]))?.[metric.key];
+      if (normalize && !(zero > 0)) continue;
+      const values = sample.points.map(point => Number.isFinite(point[metric.key]) ? point[metric.key] / (normalize ? zero : 1) : null);
+      if (values.every(value => value === null)) continue;
+      traces.push({
+        x: sample.points.map(point => point.angle), y: values, name: escapeHtml(sample.label),
+        type: 'scatter', mode: 'lines+markers', connectgaps: false,
+        line: { color: sample.color, dash: sample.dash, width: 2.2 },
+        marker: { color: sample.color, symbol: sample.marker, size: 7 },
+        hovertemplate: '각도 %{x}°<br>%{y:.6~g}<extra>%{fullData.name}</extra>'
+      });
+    }
+    viewingAngleUI.Save.disabled = !traces.length;
+    viewingAngleUI.Excel.disabled = !samples.length;
+    viewingAngleUI.Plot.hidden = !traces.length;
+    const total = samples.reduce((sum, sample) => sum + sample.points.length, 0);
+    viewingAngleUI.Status.textContent = !samples.length ? '표시할 샘플을 선택하세요.' : traces.length
+      ? traces.length + '/' + samples.length + '개 샘플 · CF 측정점 ' + total + '개' +
+        (normalize ? ' · 각 샘플의 0° 값 기준' : '')
+      : normalize ? '유효한 0° 기준값이 없습니다.' : '선택한 항목의 측정값이 없습니다.';
+    if (!traces.length) {
+      if (viewingAngleUI.Plot.data) Plotly.purge(viewingAngleUI.Plot);
+      return;
+    }
+    const layout = baseLayout('Viewing angle (°)', normalize ? metric.axis.split(' (')[0] + ' / 0° value' : metric.axis);
+    layout.margin = { l: 80, r: 28, t: 26, b: 82 };
+    layout.legend = { orientation: 'h', x: 0, y: -.25, xanchor: 'left', yanchor: 'top' };
+    layout.uirevision = viewingAngleDatasetVersion + ':' + metric.key + ':' + normalize;
+    applyGlobalGraphFont(layout);
+    syncGraphBoldClass(viewingAngleUI.Plot);
+    Plotly.react(viewingAngleUI.Plot, traces, layout, { responsive: true, displaylogo: false });
+  }
+
+  function exportViewingAngle() {
+    const samples = selectedViewingAngleSamples();
+    if (!samples.length) return;
+    const headings = ['Sample', 'File', 'Sheet', 'Point', 'Mode', 'Angle (°)', ...viewingAngleMetrics.map(metric => metric.axis)];
+    const rows = samples.flatMap(sample => sample.points.map(point => [
+      sample.label, sample.path, sample.sheet, point.id, 'CF', point.angle,
+      ...viewingAngleMetrics.map(metric => point[metric.key] ?? null)
+    ]));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headings, ...rows]), 'Viewing Angle');
+    XLSX.writeFile(workbook, 'OLED_Viewing_Angle.xlsx');
+  }
+
+  viewingAngleUI.Samples.addEventListener('change', drawViewingAngle);
+  viewingAngleUI.Metric.addEventListener('change', drawViewingAngle);
+  viewingAngleUI.Normalize.addEventListener('change', drawViewingAngle);
+  viewingAngleUI.Excel.addEventListener('click', exportViewingAngle);
+  viewingAngleUI.Save.addEventListener('click', () => savePlot('viewingAnglePlot', 'OLED_Viewing_Angle.png'));
+
   async function handleZipUpload(event) {
     const files = Array.from(event.target.files);
     if (!files.length) return;
@@ -2209,6 +2455,8 @@
 
     event.target.value = '';
     const ivlVersion = ++ivlUploadVersion;
+    const angleVersion = ++viewingAngleUploadVersion;
+    const angleBatch = [];
     const spectrumVersion = ++spectrumUploadVersion;
     const spectrumBatch = newSpectrumBatch();
     if (spectrumSource !== 'spectrum') setText('spectrumFileStatus', fileName + ' · 스펙트럼 확인 중…');
@@ -2233,11 +2481,16 @@
           if (source.readExcel) {
             const wb = XLSX.read(await source.readExcel(), { type: 'array' });
             if (ivlVersion !== ivlUploadVersion) return;
+            if (angleVersion === viewingAngleUploadVersion) collectWorkbookViewingAngle(angleBatch, source.path, wb);
             if (spectrumVersion === spectrumUploadVersion) collectSpectrum(wb, source.path, spectrumBatch);
             const table = findIvlTable(wb);
             if (!table) continue;
             idx = table.indices;
+            const mode = cfModeColumn(table.rows[table.headerRow]);
             body = table.rows.slice(table.headerRow + 1);
+            if (mode >= 0) body = body.filter(row => normHeader(row[mode]) !== 'CF');
+            if (mode >= 0 && !body.some(row => Number.isFinite(spectrumNumber(row[idx.v])) &&
+                Number.isFinite(spectrumNumber(row[idx.j])))) continue;
           } else {
             if (source.spectrumCsv && spectrumVersion === spectrumUploadVersion) {
               try {
@@ -2248,8 +2501,12 @@
             }
             if (ivlVersion !== ivlUploadVersion) return;
             if (!source.dataCsv) continue;
-            const table = readMeasurementCsvTable(await readMeasurementCsv(source.dataCsv));
+            const rows = await readMeasurementCsv(source.dataCsv);
             if (ivlVersion !== ivlUploadVersion) return;
+            if (angleVersion === viewingAngleUploadVersion) {
+              collectViewingAngle(angleBatch, source.path, parseViewingAngleRows(rows));
+            }
+            const table = readMeasurementCsvTable(rows);
             body = measurementIvlRows(table);
             if (!body.length) continue;
             idx = table.indices;
@@ -2276,6 +2533,7 @@
       if (spectrumVersion === spectrumUploadVersion && (spectrumBatch.samples.length || spectrumSource !== 'spectrum')) {
         publishSpectrumBatch(spectrumBatch, fileName, 'ivl');
       }
+      if (angleVersion === viewingAngleUploadVersion) publishViewingAngle(angleBatch);
       const autoGroups = applyAutoFolderGroups(sampleOrder, folderBySample, sampleGroups, groupColors);
       selectedSamples = [...sampleOrder];
       focusedSample = selectedSamples[0] || null;
@@ -2292,7 +2550,7 @@
         'sumStatus',
         sampleOrder.length
           ? `<span class="ok">● Analysis Complete</span>${autoGroups.length ? ` · 폴더 자동 그룹 ${autoGroups.length}개` : ''}`
-          : 'IVL 데이터 없음'
+          : angleBatch.length ? '시야각 측정 데이터 로드 완료' : 'IVL 데이터 없음'
       );
     } catch (e) {
       if (ivlVersion !== ivlUploadVersion) return;
@@ -2758,6 +3016,7 @@
     try { drawJvCurves(); } catch (e) { console.debug('J-V typography redraw skipped', e); }
     try { drawJvStatistics(); } catch (e) { console.debug('J-V statistics typography redraw skipped', e); }
     if (spectrumSamples.length) drawSpectra();
+    if (viewingAngleSamples.length) drawViewingAngle();
     setTimeout(resizeAllPlots, 80);
   }
 
@@ -5339,7 +5598,7 @@
       if (rawJ >= 0) indices.j = rawJ;
       if (rawL >= 0) indices.l = rawL;
       if (indices.v < 0 || indices.j < 0) continue;
-      const modeColumn = header.findIndex(value => /^(?:MODE|MEASUREMENTMODE|측정모드)$/.test(normHeader(value)));
+      const modeColumn = cfModeColumn(header);
       const mode = row => normHeader(row[modeColumn]);
       return { indices, modeColumn, mode, rows: rows.slice(i + 1) };
     }
@@ -5741,6 +6000,8 @@
     const fileName = measurementUploadName(files);
     event.target.value = '';
     const version = ++spectrumUploadVersion;
+    const angleVersion = viewingAngleUploadVersion;
+    const angleBatch = [];
     const batch = newSpectrumBatch();
     spectrumUI.FileStatus.textContent = fileName + ' · 읽는 중…';
     showSpectrumMessages([]);
@@ -5752,16 +6013,34 @@
           if (source.readExcel) {
             const buffer = await source.readExcel();
             if (version !== spectrumUploadVersion) return;
-            collectSpectrum(XLSX.read(buffer, { type: 'array' }), source.path, batch);
-          } else if (source.spectrumCsv) {
-            await collectCsvSpectrum(source, batch);
+            const workbook = XLSX.read(buffer, { type: 'array' });
+            if (angleVersion === viewingAngleUploadVersion) collectWorkbookViewingAngle(angleBatch, source.path, workbook);
+            collectSpectrum(workbook, source.path, batch);
+          } else {
+            if (source.dataCsv && angleVersion === viewingAngleUploadVersion) {
+              try {
+                const rows = await readMeasurementCsv(source.dataCsv);
+                collectViewingAngle(angleBatch, source.path, parseViewingAngleRows(rows));
+              } catch (error) {
+                batch.messages.push(source.path + ' · ' + error.message);
+              }
+            }
+            if (source.spectrumCsv) await collectCsvSpectrum(source, batch);
           }
           if (version !== spectrumUploadVersion) return;
         } catch (error) {
           batch.messages.push((source.spectrumCsv?.path ?? source.path) + ' · ' + error.message);
         }
       }
+      if (version !== spectrumUploadVersion) return;
+      const loadedAngle = angleBatch.length && angleVersion === viewingAngleUploadVersion;
+      if (loadedAngle) publishViewingAngle(angleBatch);
       if (!batch.samples.length) {
+        if (loadedAngle) {
+          spectrumUI.FileStatus.textContent = fileName + ' · 시야각 탭에 CF 측정 데이터를 추가했습니다.';
+          showSpectrumMessages(batch.messages);
+          return;
+        }
         throw new Error('읽을 수 있는 Spectrum 시트 또는 _Spec.csv가 없습니다.');
       }
       publishSpectrumBatch(batch, fileName, 'spectrum');
