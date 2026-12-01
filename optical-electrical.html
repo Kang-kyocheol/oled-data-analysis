@@ -1393,7 +1393,8 @@
     .viewing-angle-controls .spectrum-sample { padding: 4px 0; }
     #viewingAngleSamples input[type="checkbox"] { flex: 0 0 auto; accent-color: var(--main); }
     .viewing-angle-controls .spectrum-check { margin-top: 10px; font-size: 13px; }
-    #viewingAnglePlot { width: 100%; height: clamp(360px, 60vw, 500px); }
+    .viewing-angle-format { margin-top: 10px; }
+    #viewingAnglePlot { width: 100%; height: clamp(324px, 56vw, 540px); }
     .viewing-angle-card { margin-bottom: 16px; }
     @media (max-width: 720px) {
       #viewingAngleSection { scroll-margin-top: 138px; }
@@ -1751,6 +1752,19 @@
               <label for="viewingAngleMetric">표시 항목</label>
               <select id="viewingAngleMetric"></select>
             </div>
+            <div class="field viewing-angle-format">
+              <label for="viewingAngleFormat">그래프 형식</label>
+              <select id="viewingAngleFormat">
+                <option value="polar">반원형 극좌표</option>
+                <option value="cartesian">직교좌표</option>
+              </select>
+            </div>
+            <label id="viewingAngleMirrorLabel" class="spectrum-check">
+              <input id="viewingAngleMirror" type="checkbox" checked> 단면 측정값 대칭 표시
+            </label>
+            <label id="viewingAngleLambertianLabel" class="spectrum-check">
+              <input id="viewingAngleLambertian" type="checkbox" checked> Lambertian 기준선
+            </label>
             <label id="viewingAngleNormalizeLabel" class="spectrum-check">
               <input id="viewingAngleNormalize" type="checkbox"> 0° 값으로 정규화
             </label>
@@ -2270,7 +2284,8 @@
     { key: 'y', label: 'CIE 1931 y', axis: 'CIE 1931 y', header: /^(?:CIE(?:1931)?Y|1931Y|YCHROMATICITY)$/ }
   ];
   const viewingAngleUI = Object.fromEntries(
-    ['Nav', 'Section', 'Samples', 'Metric', 'Normalize', 'NormalizeLabel', 'Plot', 'Status', 'Save', 'Excel']
+    ['Nav', 'Section', 'Samples', 'Metric', 'Format', 'Normalize', 'NormalizeLabel',
+      'Mirror', 'Lambertian', 'LambertianLabel', 'Plot', 'Status', 'Save', 'Excel']
       .map(key => [key, document.getElementById('viewingAngle' + key)])
   );
   let viewingAngleSamples = [];
@@ -2389,42 +2404,118 @@
     return Array.from(viewingAngleUI.Samples.querySelectorAll('input:checked'), input => viewingAngleSamples[Number(input.value)]);
   }
 
+  function viewingAngleTrace(angles, values, polar, options) {
+    const position = polar
+      ? { type: 'scatterpolar', theta: angles.map(angle => 90 - angle), r: values, thetaunit: 'degrees' }
+      : { type: 'scatter', x: angles, y: values };
+    return {
+      ...position, ...options, customdata: angles, connectgaps: false,
+      hovertemplate: '%{customdata}°<br>%{' + (polar ? 'r' : 'y') + ':.6~g}<extra>%{fullData.name}</extra>'
+    };
+  }
+
+  function viewingAngleLayout(axisTitle, polar, traces) {
+    const layout = baseLayout('Viewing angle (°)', axisTitle);
+    layout.margin = { l: polar ? 56 : 80, r: polar ? 56 : 28, t: polar ? 52 : 26, b: 64 };
+    layout.legend = { orientation: 'h', x: 0, y: polar ? -.06 : -.22, xanchor: 'left', yanchor: 'top' };
+    applyGlobalGraphFont(layout);
+    if (!polar) return layout;
+    delete layout.xaxis;
+    delete layout.yaxis;
+    const fonts = graphFontMetrics();
+    const tickfont = { family: layout.font.family, size: fonts.tick };
+    const minimum = traces.reduce((min, trace) =>
+      trace.r.reduce((value, r) => Number.isFinite(r) ? Math.min(value, r) : value, min), 0);
+    const maximum = traces.reduce((max, trace) =>
+      trace.r.reduce((value, r) => Number.isFinite(r) ? Math.max(value, r) : value, max), 0);
+    const span = maximum - minimum || 1;
+    const ticks = Array.from({ length: 13 }, (_, index) => 15 * index);
+    layout.title = { text: axisTitle, x: .5, font: { family: layout.font.family, size: fonts.axisTitle } };
+    layout.polar = {
+      sector: [0, 180],
+      bgcolor: '#fff',
+      angularaxis: {
+        rotation: 0, direction: 'counterclockwise', tickmode: 'array',
+        tickvals: ticks, ticktext: ticks.map(angle => (90 - angle) + '°'),
+        ticks: 'outside', ticklen: 4, tickfont, gridcolor: '#dce0e5', linecolor: '#5b6470'
+      },
+      radialaxis: {
+        angle: 0, range: [minimum, maximum + .06 * span], tickfont, nticks: 6, tickangle: 0,
+        ticks: 'outside', ticklen: 4, gridcolor: '#dce0e5', linecolor: '#5b6470'
+      }
+    };
+    return layout;
+  }
+
   function drawViewingAngle() {
     const samples = selectedViewingAngleSamples();
     const metric = viewingAngleMetrics.find(item => item.key === viewingAngleUI.Metric.value);
+    const polar = viewingAngleUI.Format.value === 'polar';
+    const optical = metric?.key === 'L' || metric?.key === 'Lcos';
     viewingAngleUI.NormalizeLabel.hidden = !metric?.normalize;
+    viewingAngleUI.LambertianLabel.hidden = !optical;
     const normalize = Boolean(metric?.normalize && viewingAngleUI.Normalize.checked);
     const traces = [];
+    let reference = null;
+    let measuredCount = 0;
+    let mirrored = false;
     for (const sample of metric ? samples : []) {
       const zero = sample.points.find(point => point.angle === 0 && Number.isFinite(point[metric.key]))?.[metric.key];
       if (normalize && !(zero > 0)) continue;
-      const values = sample.points.map(point => Number.isFinite(point[metric.key]) ? point[metric.key] / (normalize ? zero : 1) : null);
+      const points = polar ? sample.points.filter(point => Math.abs(point.angle) <= 90) : sample.points;
+      const angles = points.map(point => point.angle);
+      const values = points.map(point => Number.isFinite(point[metric.key]) ? point[metric.key] / (normalize ? zero : 1) : null);
       if (values.every(value => value === null)) continue;
-      traces.push({
-        x: sample.points.map(point => point.angle), y: values, name: escapeHtml(sample.label),
-        type: 'scatter', mode: 'lines+markers', connectgaps: false,
+      if (!reference && zero > 0) reference = { label: sample.label, zero };
+      measuredCount++;
+      const group = sample.label;
+      traces.push(viewingAngleTrace(angles, values, polar, {
+        name: escapeHtml(sample.label), legendgroup: group, mode: 'lines+markers',
         line: { color: sample.color, dash: sample.dash, width: 2.2 },
-        marker: { color: sample.color, symbol: sample.marker, size: 7 },
-        hovertemplate: '각도 %{x}°<br>%{y:.6~g}<extra>%{fullData.name}</extra>'
+        marker: { color: sample.color, symbol: sample.marker, size: 7 }
+      }));
+      const observed = angles.filter((_, index) => values[index] !== null);
+      const oneSide = observed.some(angle => angle !== 0) &&
+        (observed.every(angle => angle >= 0) || observed.every(angle => angle <= 0));
+      if (viewingAngleUI.Mirror.checked && oneSide) {
+        mirrored = true;
+        traces.push(viewingAngleTrace(angles.map(angle => -angle).reverse(), [...values].reverse(), polar, {
+          name: escapeHtml(sample.label) + ' · 대칭 표시', legendgroup: group,
+          mode: 'lines', showlegend: false, opacity: .65,
+          line: { color: sample.color, dash: 'dash', width: 2 }
+        }));
+      }
+    }
+    if (optical && viewingAngleUI.Lambertian.checked && reference && measuredCount) {
+      const angles = Array.from({ length: 181 }, (_, index) => index - 90);
+      const scale = normalize ? 1 : reference.zero;
+      const isCosine = metric.key === 'Lcos';
+      const values = angles.map(angle => {
+        if (!isCosine) return scale;
+        return Math.abs(angle) === 90 ? 0 : scale * Math.cos(angle * Math.PI / 180);
       });
+      traces.unshift(viewingAngleTrace(angles, values, polar, {
+        name: 'Lambertian · ' + (isCosine ? 'cos θ' : 'L(θ) = L(0°)') +
+          (!normalize && measuredCount > 1 ? ' · ' + escapeHtml(reference.label) + ' 0°' : ''),
+        mode: 'lines', line: { color: '#798697', dash: 'dot', width: 2.5 }
+      }));
     }
     viewingAngleUI.Save.disabled = !traces.length;
     viewingAngleUI.Excel.disabled = !samples.length;
     viewingAngleUI.Plot.hidden = !traces.length;
     const total = samples.reduce((sum, sample) => sum + sample.points.length, 0);
     viewingAngleUI.Status.textContent = !samples.length ? '표시할 샘플을 선택하세요.' : traces.length
-      ? traces.length + '/' + samples.length + '개 샘플 · CF 측정점 ' + total + '개' +
-        (normalize ? ' · 각 샘플의 0° 값 기준' : '')
+      ? measuredCount + '/' + samples.length + '개 샘플 · CF 측정점 ' + total + '개' +
+        (normalize ? ' · 각 샘플의 0° 값 기준' : '') +
+        (mirrored ? ' · 점 없는 파선은 대칭 표시' : '') +
+        (optical && viewingAngleUI.Lambertian.checked && !reference ? ' · Lambertian 0° 기준값 없음' : '')
       : normalize ? '유효한 0° 기준값이 없습니다.' : '선택한 항목의 측정값이 없습니다.';
     if (!traces.length) {
       if (viewingAngleUI.Plot.data) Plotly.purge(viewingAngleUI.Plot);
       return;
     }
-    const layout = baseLayout('Viewing angle (°)', normalize ? metric.axis.split(' (')[0] + ' / 0° value' : metric.axis);
-    layout.margin = { l: 80, r: 28, t: 26, b: 82 };
-    layout.legend = { orientation: 'h', x: 0, y: -.25, xanchor: 'left', yanchor: 'top' };
-    layout.uirevision = viewingAngleDatasetVersion + ':' + metric.key + ':' + normalize;
-    applyGlobalGraphFont(layout);
+    const layout = viewingAngleLayout(normalize ? metric.axis.split(' (')[0] + ' / 0° value' : metric.axis, polar, traces);
+    layout.uirevision = [viewingAngleDatasetVersion, metric.key, normalize, polar, mirrored, viewingAngleUI.Lambertian.checked].join(':');
     syncGraphBoldClass(viewingAngleUI.Plot);
     Plotly.react(viewingAngleUI.Plot, traces, layout, { responsive: true, displaylogo: false });
   }
@@ -2443,10 +2534,14 @@
   }
 
   viewingAngleUI.Samples.addEventListener('change', drawViewingAngle);
-  viewingAngleUI.Metric.addEventListener('change', drawViewingAngle);
-  viewingAngleUI.Normalize.addEventListener('change', drawViewingAngle);
+  [viewingAngleUI.Metric, viewingAngleUI.Format, viewingAngleUI.Normalize, viewingAngleUI.Mirror, viewingAngleUI.Lambertian]
+    .forEach(input => input.addEventListener('change', drawViewingAngle));
   viewingAngleUI.Excel.addEventListener('click', exportViewingAngle);
-  viewingAngleUI.Save.addEventListener('click', () => savePlot('viewingAnglePlot', 'OLED_Viewing_Angle.png'));
+  viewingAngleUI.Save.addEventListener('click', () => {
+    Plotly.downloadImage(viewingAngleUI.Plot, {
+      format: 'png', filename: 'OLED_Viewing_Angle', width: 1300, height: 800, scale: 2
+    }).catch(error => { viewingAngleUI.Status.textContent = '그림 저장 실패 · ' + error.message; });
+  });
 
   async function handleZipUpload(event) {
     const files = Array.from(event.target.files);
