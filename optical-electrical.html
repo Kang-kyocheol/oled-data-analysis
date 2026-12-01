@@ -1279,6 +1279,96 @@
       }
     }
 
+    #spectrumSection, #spectrumPeakSection { scroll-margin-top: 84px; }
+    #spectrumSection [hidden] { display: none !important; }
+    .spectrum-toolbar, .spectrum-sample-heading, .spectrum-result-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .spectrum-sample-heading, .spectrum-result-heading { justify-content: space-between; }
+    .spectrum-sample-heading { margin-bottom: 8px; }
+    .sample-card .spectrum-sample-heading h3, .sample-card .spectrum-result-heading h3 { margin: 0; }
+    .spectrum-result-heading { margin-bottom: 12px; }
+    .spectrum-status {
+      margin: 0;
+      color: #666;
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .spectrum-result-heading .spectrum-status { margin-top: 4px; }
+    .spectrum-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+      align-items: start;
+      gap: 20px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .spectrum-display-controls { display: grid; gap: 10px; }
+    .sample-list.spectrum-sample-list { height: auto; max-height: 172px; }
+    .spectrum-sample, .spectrum-check {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+    }
+    .spectrum-sample > span { min-width: 0; overflow-wrap: anywhere; }
+    .spectrum-sample > small { white-space: nowrap; margin-left: auto; color: #666; }
+    #spectrumSection input[type="checkbox"] { accent-color: var(--main); }
+    .spectrum-chart-card { margin-bottom: 14px; }
+    #spectrumPlot { width: 100%; height: clamp(350px, 52vw, 560px); }
+    .spectrum-details { font-size: 13px; color: #555; }
+    .spectrum-details summary { cursor: pointer; color: var(--main-dark); font-weight: 700; }
+    #spectrumLoadDetails { margin-top: 10px; }
+    #spectrumLoadMessages {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      max-height: 145px;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      line-height: 1.6;
+    }
+    .spectrum-legend { border-top: 1px solid var(--line); padding-top: 10px; }
+    .spectrum-legend-keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      max-height: 125px;
+      overflow: auto;
+      padding: 10px 0 3px;
+    }
+    .spectrum-key {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      min-width: 0;
+    }
+    .spectrum-key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .spectrum-key svg { flex: 0 0 auto; }
+    .spectrum-settings-fields {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .spectrum-settings-fields .field { min-width: 106px; max-width: 145px; flex: 1; }
+    .spectrum-settings-fields .spectrum-check { padding: 0 4px 10px 0; }
+    #spectrumRangeMessage { margin-top: 8px; color: var(--main-dark); }
+    #spectrumSection button:disabled { opacity: .48; cursor: default; }
+    #spectrumPeakTable .data-table { font-size: 13px; }
+    @media (max-width: 720px) {
+      #spectrumSection, #spectrumPeakSection { scroll-margin-top: 138px; }
+      .spectrum-controls { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .spectrum-display-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .spectrum-display-controls .field:first-child { grid-column: 1 / -1; }
+      #spectrumPlot { height: 355px; }
+    }
+
   </style>
 </head>
 
@@ -1313,7 +1403,7 @@
     <div class="head">
       <div>
         <h1>OLED Data Analysis</h1>
-        <p class="subtitle">Analyze OLED measurement data (J–V–L, EQE, Lifetime)</p>
+        <p class="subtitle">Analyze OLED measurement data (J–V–L, EQE, Emission Spectra)</p>
       </div>
     </div>
 
@@ -1322,7 +1412,7 @@
         <div class="upload-step">01</div>
         <div class="upload-copy">
           <h3>OLED IVL 전체 분석</h3>
-          <p>V, J, L, CE, PE, EQE 컬럼이 포함된 Excel ZIP을 사용합니다.</p>
+          <p>IVL Excel ZIP을 사용합니다. Spectrum 시트가 있으면 함께 불러옵니다.</p>
           <div id="selectedFile" class="upload-file-name">선택된 IVL 파일 없음</div>
         </div>
         <button class="upload-button" onclick="pickFile()">IVL ZIP 선택</button>
@@ -1342,9 +1432,10 @@
     </div>
 
     <div class="tabs">
-      <button class="active" onclick="scrollToSection('graphsSection')">그래프</button>
-      <button onclick="scrollToSection('statisticsSection')">통계표</button>
-      <button onclick="scrollToSection('ivAnalysisSection')">단독 J–V 분석</button>
+      <button class="active" data-section="graphsSection" onclick="scrollToSection('graphsSection')">그래프</button>
+      <button data-section="spectrumSection" onclick="scrollToSection('spectrumSection')">스펙트럼</button>
+      <button data-section="statisticsSection" onclick="scrollToSection('statisticsSection')">통계표</button>
+      <button data-section="ivAnalysisSection" onclick="scrollToSection('ivAnalysisSection')">단독 J–V 분석</button>
       <button onclick="selectAllSamples()">Select All</button>
       <button onclick="clearAllSamples()">Clear All</button>
     </div>
@@ -1485,6 +1576,115 @@
         </div>
       </div>
     </div>
+
+    <section id="spectrumSection" aria-labelledby="spectrumTitle">
+      <div class="section-heading">
+        <div>
+          <h2 id="spectrumTitle">Emission Spectra</h2>
+          <p>측정 전압별 발광 스펙트럼과 피크 파장을 비교합니다.</p>
+        </div>
+      </div>
+
+      <div class="sample-card">
+        <div class="spectrum-toolbar">
+          <button class="action filled" type="button" id="spectrumPick">Spectrum ZIP 선택</button>
+          <input id="spectrumFileInput" type="file" accept=".zip,application/zip" hidden>
+          <p class="spectrum-status" id="spectrumFileStatus" role="status">IVL ZIP 또는 Spectrum ZIP을 선택하세요.</p>
+        </div>
+        <details id="spectrumLoadDetails" class="spectrum-details" hidden>
+          <summary>파일별 읽기 결과</summary>
+          <ul id="spectrumLoadMessages"></ul>
+        </details>
+        <div id="spectrumControls" class="spectrum-controls" hidden>
+          <div>
+            <div class="spectrum-sample-heading">
+              <h3>샘플 선택</h3>
+              <div class="spectrum-toolbar">
+                <button class="action" type="button" id="spectrumSelectAll">전체 선택</button>
+                <button class="action" type="button" id="spectrumClearAll">전체 해제</button>
+              </div>
+            </div>
+            <div id="spectrumSampleList" class="sample-list spectrum-sample-list" aria-label="스펙트럼 샘플"></div>
+          </div>
+          <div class="spectrum-display-controls">
+            <div class="field">
+              <label for="spectrumOrder">측정 조건</label>
+              <select id="spectrumOrder"><option value="">전체 전압 / Order</option></select>
+            </div>
+            <div class="field">
+              <label for="spectrumLabelMode">조건 표시명</label>
+              <select id="spectrumLabelMode">
+                <option value="voltage">전압 (V)</option>
+                <option value="order">Order 번호</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="spectrumColorMode">색상 기준</label>
+              <select id="spectrumColorMode">
+                <option value="folder">폴더별</option>
+                <option value="condition">전압 / Order별</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="spectrumIntensity">강도 표시</label>
+              <select id="spectrumIntensity">
+                <option value="raw">원본 강도</option>
+                <option value="normalized">Order별 정규화</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <article class="card spectrum-chart-card">
+        <h3>발광 스펙트럼</h3>
+        <p class="empty-state" id="spectrumEmpty">Spectrum 시트가 포함된 Excel ZIP을 열면 여기에 그래프가 표시됩니다.</p>
+        <div id="spectrumPlot" hidden aria-label="Order별 발광 스펙트럼 그래프"></div>
+        <details id="spectrumLegend" class="spectrum-details spectrum-legend" open hidden>
+          <summary id="spectrumLegendLabel">범례</summary>
+          <div id="spectrumLegendKeys" class="spectrum-legend-keys"></div>
+        </details>
+      </article>
+
+      <details class="control-card spectrum-details spectrum-settings" id="spectrumSettings" hidden>
+        <summary>그래프 설정</summary>
+        <div class="spectrum-settings-fields">
+          <div class="field">
+            <label for="spectrumXMin">최소 파장 (nm)</label>
+            <input id="spectrumXMin" type="number" value="380" step="any">
+          </div>
+          <div class="field">
+            <label for="spectrumXMax">최대 파장 (nm)</label>
+            <input id="spectrumXMax" type="number" value="780" step="any">
+          </div>
+          <div class="field">
+            <label for="spectrumLineWidth">선 두께 (px)</label>
+            <input id="spectrumLineWidth" type="number" min="0.8" max="4" value="2.2" step="0.2">
+          </div>
+          <div class="field">
+            <label for="spectrumFontSize">공통 글자 크기 (px)</label>
+            <input id="spectrumFontSize" type="number" min="9" max="30" value="15" step="1">
+          </div>
+          <label class="spectrum-check"><input id="spectrumFontBold" type="checkbox"> Bold</label>
+          <button class="reset" id="spectrumReset" type="button">파장·선 두께 초기화</button>
+        </div>
+        <p id="spectrumRangeMessage" class="spectrum-status" role="status" hidden></p>
+      </details>
+
+      <div id="spectrumPeakSection" class="sample-card" hidden>
+        <div class="spectrum-result-heading">
+          <div>
+            <h3>스펙트럼 피크 요약</h3>
+            <p class="spectrum-status" id="spectrumResultStatus" role="status"></p>
+          </div>
+          <div class="spectrum-toolbar">
+            <button class="action" type="button" id="spectrumSavePng">그림 저장 (PNG)</button>
+            <button class="action filled" type="button" id="spectrumSaveExcel">Excel 추출</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="spectrumPeakTable"></div>
+      </div>
+    </section>
 
     <div class="section-heading" id="statisticsSection">
       <div>
@@ -1772,7 +1972,7 @@
       <h3>Analysis Tools</h3>
       <div class="tool-list">
         <button onclick="drawPlots()">Curve Fitting<span>Analyze and fit J–V–L data</span></button>
-        <button onclick="alert('Peak detection 기능 연결 예정')">Peak Detection<span>Detect peaks in spectrum</span></button>
+        <button onclick="scrollToSection(spectrumChart ? 'spectrumPeakSection' : 'spectrumSection')">Peak Detection<span>Review Order-by-Order peaks</span></button>
         <button onclick="alert('Lifetime fit 기능 연결 예정')">Lifetime Fit<span>Calculate T90, T50, etc.</span></button>
         <button onclick="exportExcel()">Export Data<span>Export processed data</span></button>
       </div>
@@ -1886,7 +2086,8 @@
 
   function findIvlTable(workbook) {
     const preferred = workbook.SheetNames.filter(name => /IVL|JVL|^IV$|^JV$/i.test(name.trim()));
-    const sheetNames = [...preferred, ...workbook.SheetNames.filter(name => !preferred.includes(name))];
+    const sheetNames = [...preferred, ...workbook.SheetNames.filter(name => !preferred.includes(name))]
+      .filter(name => !isSpectrumSheet(name));
     let best = null;
 
     sheetNames.forEach((sheetName, sheetRank) => {
@@ -1971,12 +2172,24 @@
 
   function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const activeSection = id === 'spectrumPeakSection' ? 'spectrumSection' : id;
+    const activeTab = document.querySelector('.tabs [data-section="' + activeSection + '"]');
+    if (activeTab) {
+      document.querySelectorAll('.tabs [data-section]').forEach(tab => {
+        tab.classList.toggle('active', tab === activeTab);
+      });
+    }
   }
 
   async function handleZipUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
 
+    event.target.value = '';
+    const ivlVersion = ++ivlUploadVersion;
+    const spectrumVersion = ++spectrumUploadVersion;
+    const spectrumBatch = newSpectrumBatch();
+    if (spectrumSource !== 'spectrum') setText('spectrumFileStatus', file.name + ' · Spectrum 시트 확인 중…');
     setText('selectedFile', file.name);
     setText('sumFile', file.name);
     setHTML('sumStatus', 'Analyzing...');
@@ -1991,18 +2204,17 @@
     try {
       const zip = await JSZip.loadAsync(file);
 
-      const entries = Object.values(zip.files).filter(f => {
-        const n = f.name.toLowerCase();
-        return !f.dir &&
-          (n.endsWith('.xls') || n.endsWith('.xlsx')) &&
-          !baseName(f.name).startsWith('~$') &&
-          !n.includes('__macosx');
-      });
+      if (ivlVersion !== ivlUploadVersion) return;
+      const entries = excelZipEntries(zip);
 
       for (const entry of entries) {
         try {
           const buf = await entry.async('arraybuffer');
+          if (ivlVersion !== ivlUploadVersion) return;
           const wb = XLSX.read(buf, { type: 'array' });
+          if (spectrumVersion === spectrumUploadVersion) {
+            collectSpectrum(wb, entry.name, spectrumBatch);
+          }
 
           const table = findIvlTable(wb);
           if (!table) continue;
@@ -2033,10 +2245,14 @@
           sampleGroups[label] = null;
           folderBySample[label] = parentFolderName(entry.name);
         } catch (e) {
+          spectrumBatch.messages.push(entry.name + ' · ' + e.message);
           console.warn('skip:', entry.name, e);
         }
       }
 
+      if (spectrumVersion === spectrumUploadVersion && (spectrumBatch.samples.length || spectrumSource !== 'spectrum')) {
+        publishSpectrumBatch(spectrumBatch, file.name, 'ivl');
+      }
       const autoGroups = applyAutoFolderGroups(sampleOrder, folderBySample, sampleGroups, groupColors);
       selectedSamples = [...sampleOrder];
       focusedSample = selectedSamples[0] || null;
@@ -2051,9 +2267,16 @@
 
       setHTML(
         'sumStatus',
-        `<span class="ok">● Analysis Complete</span>${autoGroups.length ? ` · 폴더 자동 그룹 ${autoGroups.length}개` : ''}`
+        sampleOrder.length
+          ? `<span class="ok">● Analysis Complete</span>${autoGroups.length ? ` · 폴더 자동 그룹 ${autoGroups.length}개` : ''}`
+          : 'IVL 데이터 없음'
       );
     } catch (e) {
+      if (ivlVersion !== ivlUploadVersion) return;
+      if (spectrumVersion === spectrumUploadVersion && spectrumSource !== 'spectrum') {
+        setText('spectrumFileStatus', file.name + ' · Spectrum 시트를 확인하지 못했습니다.' +
+          (spectrumSamples.length ? ' 기존 스펙트럼을 표시 중입니다.' : ''));
+      }
       alert('ZIP 분석 실패: ' + e.message);
       setText('sumStatus', 'Error');
     }
@@ -2074,13 +2297,7 @@
 
     try {
       const zip = await JSZip.loadAsync(file);
-      const entries = Object.values(zip.files).filter(entry => {
-        const name = entry.name.toLowerCase();
-        return !entry.dir &&
-          (name.endsWith('.xls') || name.endsWith('.xlsx')) &&
-          !baseName(entry.name).startsWith('~$') &&
-          !name.includes('__macosx');
-      });
+      const entries = excelZipEntries(zip);
 
       for (const entry of entries) {
         try {
@@ -2485,6 +2702,7 @@
     if (slider) slider.value = size;
     if (number) number.value = size;
     if (label) label.textContent = `${size} px`;
+    spectrumUI.FontSize.value = size;
 
     redrawAllGraphsForTypography();
   }
@@ -2492,6 +2710,7 @@
   function setGraphBold(checked) {
     const control = document.getElementById('graphFontBold');
     if (control) control.checked = Boolean(checked);
+    spectrumUI.FontBold.checked = Boolean(checked);
     squarePlotIds().forEach(syncGraphBoldClass);
     redrawAllGraphsForTypography();
   }
@@ -2501,6 +2720,7 @@
     try { drawStatisticsPlots(); } catch (e) { console.debug('Statistics typography redraw skipped', e); }
     try { drawJvCurves(); } catch (e) { console.debug('J-V typography redraw skipped', e); }
     try { drawJvStatistics(); } catch (e) { console.debug('J-V statistics typography redraw skipped', e); }
+    if (spectrumSamples.length) drawSpectra();
     setTimeout(resizeAllPlots, 80);
   }
 
@@ -4354,6 +4574,618 @@
     );
     XLSX.writeFile(workbook, 'OLED_JV_Group_Analysis.xlsx');
   }
+
+  const spectrumUI = Object.fromEntries([
+    'Pick', 'FileInput', 'FileStatus', 'LoadDetails', 'LoadMessages', 'Controls',
+    'SelectAll', 'ClearAll', 'SampleList', 'Order', 'LabelMode', 'ColorMode', 'Intensity', 'Empty', 'Plot',
+    'Legend', 'LegendLabel', 'LegendKeys', 'Settings', 'XMin', 'XMax', 'LineWidth',
+    'FontSize', 'FontBold', 'Reset', 'RangeMessage', 'PeakSection', 'PeakTable',
+    'ResultStatus', 'SavePng', 'SaveExcel'
+  ].map(name => [name, document.getElementById('spectrum' + name)]));
+  const orderSort = new Intl.Collator('en', { numeric: true });
+  const spectrumDashes = ['solid', '8px,5px', '2px,4px', '9px,4px,2px,4px', '15px,5px', '15px,4px,2px,4px'];
+  let spectrumSamples = [];
+  let spectrumSource = '';
+  let spectrumGroupColors = new Map();
+  let spectrumConditionColors = new Map();
+  let spectrumUploadVersion = 0;
+  let ivlUploadVersion = 0;
+  let spectrumDatasetVersion = 0;
+  let spectrumChart = null;
+
+  function excelZipEntries(zip) {
+    return Object.values(zip.files).filter(entry => {
+      const name = entry.name.toLowerCase();
+      return !entry.dir && /\.(xls|xlsx)$/.test(name) &&
+        !baseName(entry.name).startsWith('~$') && !name.includes('__macosx');
+    });
+  }
+
+  function isSpectrumSheet(name) {
+    return /spectr(?:um|a|al)/i.test(normHeader(name));
+  }
+
+  function spectrumOrderId(value) {
+    const text = String(value ?? '').normalize('NFKC').trim();
+    const match = /^(?:order\s*[:#_-]?\s*)?(\+?\d+(?:\.\d+)?)$/i.exec(text);
+    return match && Number.isFinite(Number(match[1])) ? String(Number(match[1])) : null;
+  }
+
+  function isSpectrumOrderHeader(value) {
+    return /^(?:ORDER(?:NO\.?)?|측정순서|순서)$/.test(normHeader(value));
+  }
+
+  function isWavelengthHeader(value) {
+    return isSpectrumOrderHeader(value) ||
+      /^(?:WAVELENGTH|WAVELEN|WL|Λ|파장)(?:\(NM\)|\[NM\]|NM)?$/.test(normHeader(value));
+  }
+
+  function isVoltageHeader(value) {
+    const name = normHeader(value).replace(/\[V\]|\(V\)|\/V$|_V$|[._-]/g, '');
+    return /^(?:V|VOLT|VOLTS|(?:VOLTAGE|BIAS(?:VOLTAGE)?|APPLIEDVOLTAGE|MEASUREDVOLTAGE|전압|인가전압)V?)$/.test(name);
+  }
+
+  function spectrumVoltage(value) {
+    const number = spectrumNumber(String(value ?? '').normalize('NFKC').trim().replace(/\s*V\s*$/i, ''));
+    return Number.isFinite(number) ? Number(number.toPrecision(12)) : null;
+  }
+
+  function spectrumVoltageLabel(voltage) {
+    return String(voltage) + ' V';
+  }
+
+  function spectrumNumber(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return NaN;
+    return toNum(value);
+  }
+
+  function isSpectrumWavelength(value) {
+    return value >= 200 && value <= 2000;
+  }
+
+  function parseSpectrumRows(rows) {
+    let header = null;
+    for (let index = 0; index < Math.min(rows.length, 50); index++) {
+      const row = rows[index];
+      const wavelengthColumn = row.findIndex(isWavelengthHeader);
+      if (wavelengthColumn < 0) continue;
+      const repetitions = new Map();
+      const columns = row.flatMap((cell, column) => {
+        const id = column === wavelengthColumn ? null : spectrumOrderId(cell);
+        if (id === null) return [];
+        const count = (repetitions.get(id) ?? 0) + 1;
+        repetitions.set(id, count);
+        return [{ column, order: count === 1 ? id : id + ' (' + count + ')' }];
+      });
+      if (!columns.length) continue;
+
+      // Require measured wavelengths immediately below the header, after optional units or blanks.
+      const firstValues = rows.slice(index + 1, index + 12)
+        .map(next => next[wavelengthColumn])
+        .filter(value => value != null && !isVoltageHeader(value) &&
+          !/^\s*(?:\(?nm\)?|\[nm\])?\s*$/i.test(String(value)));
+      if (firstValues.length < 3 || !firstValues.slice(0, 3).every(value => isSpectrumWavelength(spectrumNumber(value)))) continue;
+      const voltageRow = rows.slice(Math.max(0, index - 4), index + 5)
+        .filter(candidate => isVoltageHeader(candidate[wavelengthColumn]))
+        .map(row => ({ row, count: columns.filter(({ column }) => spectrumVoltage(row[column]) !== null).length }))
+        .sort((a, b) => b.count - a.count)[0]?.row;
+      header = { index, wavelengthColumn, columns, voltageRow };
+      break;
+    }
+    if (!header) throw new Error('파장 열과 Order 번호가 있는 헤더를 찾지 못했습니다.');
+
+    const measuredWavelengths = new Set();
+    const intensityByColumn = header.columns.map(() => new Map());
+    for (const row of rows.slice(header.index + 1)) {
+      const wavelengthCell = row[header.wavelengthColumn];
+      if (isWavelengthHeader(wavelengthCell)) break;
+      const wavelength = spectrumNumber(wavelengthCell);
+      if (!isSpectrumWavelength(wavelength)) continue;
+      header.columns.forEach(({ column }, index) => {
+        const intensity = spectrumNumber(row[column]);
+        if (!Number.isFinite(intensity)) return;
+        measuredWavelengths.add(wavelength);
+        intensityByColumn[index].set(wavelength, intensity);
+      });
+    }
+
+    const wavelength = [...measuredWavelengths].sort((a, b) => a - b);
+    const spectra = header.columns.flatMap(({ order }, index) => {
+      const values = intensityByColumn[index];
+      if (values.size < 3) return [];
+      let peakWavelength = null;
+      let peakIntensity = -Infinity;
+      let normalization = 0;
+      const intensity = wavelength.map(nm => {
+        const value = values.get(nm);
+        if (value === undefined) return null;
+        if (value > peakIntensity) {
+          peakIntensity = value;
+          peakWavelength = nm;
+        }
+        normalization = Math.max(normalization, Math.abs(value));
+        return value;
+      });
+      const voltage = spectrumVoltage(header.voltageRow?.[header.columns[index].column]);
+      return [{ order, voltage, wavelength, intensity, peakWavelength, peakIntensity, normalization }];
+    }).sort((a, b) => orderSort.compare(a.order, b.order));
+    if (!spectra.length) throw new Error('유효한 파장·강도 쌍이 3개 이상인 Order가 없습니다.');
+    return spectra;
+  }
+
+  function readSpectrumSheetRows(workbook, sheetName) {
+    return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1, raw: true, defval: null, blankrows: false
+    });
+  }
+
+  function applySpectrumVoltages(workbook, sheetName, spectra) {
+    const explicit = new Map();
+    const byPosition = new Map();
+    const firstOrder = spectra.some(curve => curve.order === '0') ? 0 : 1;
+    function remember(mapping, order, value, source) {
+      const voltage = spectrumVoltage(value);
+      if (order === null || voltage === null) return;
+      const existing = mapping.get(order);
+      if (existing === undefined) mapping.set(order, { voltage, source });
+      else if (existing?.voltage !== voltage) mapping.set(order, null);
+    }
+
+    for (const otherSheet of workbook.SheetNames.filter(name => name !== sheetName)) {
+      const ivlSheet = /^(?:IVL|JVL|IV|JV)(?:DATA|RESULTS?|MEASUREMENT[S]?)?$/.test(normHeader(otherSheet).replace(/[^A-Z]/g, ''));
+      const rows = readSpectrumSheetRows(workbook, otherSheet);
+      for (let i = 0; i < Math.min(rows.length, 50); i++) {
+        const row = rows[i];
+        const orderColumn = row.findIndex(isSpectrumOrderHeader);
+        const voltageColumn = row.findIndex(isVoltageHeader);
+        if (orderColumn >= 0 && voltageColumn >= 0) {
+          for (const body of rows.slice(i + 1)) {
+            if (isSpectrumOrderHeader(body[orderColumn]) || isVoltageHeader(body[voltageColumn])) break;
+            remember(explicit, spectrumOrderId(body[orderColumn]), body[voltageColumn], otherSheet);
+          }
+          break;
+        }
+        if (orderColumn >= 0 && row.slice(orderColumn + 1).some(value => spectrumOrderId(value) !== null)) {
+          const voltageRow = rows.slice(Math.max(0, i - 3), i + 4)
+            .find(candidate => isVoltageHeader(candidate[orderColumn]));
+          if (voltageRow) {
+            for (let column = orderColumn + 1; column < row.length; column++) {
+              remember(explicit, spectrumOrderId(row[column]), voltageRow[column], otherSheet);
+            }
+          }
+        }
+        const fields = Object.values(getIvlColumnIndices(row)).filter(column => column >= 0).length;
+        if (!isSpectrumSheet(otherSheet) && ((ivlSheet && fields >= 2) || fields === 6) &&
+            voltageColumn >= 0 && orderColumn < 0 &&
+            !row.slice(voltageColumn + 1).some(value => spectrumVoltage(value) !== null)) {
+          let order = firstOrder;
+          for (const body of rows.slice(i + 1)) {
+            if (isVoltageHeader(body[voltageColumn])) break;
+            if (!body.some(value => Number.isFinite(spectrumNumber(value)))) continue;
+            remember(byPosition, String(order++), body[voltageColumn], otherSheet + ' (측정 행 순서)');
+          }
+          break;
+        }
+      }
+    }
+
+    return spectra.map(curve => {
+      if (curve.voltage !== null) return { ...curve, voltageSource: sheetName };
+      const order = curve.order.split(' ')[0];
+      const matched = explicit.has(order) ? explicit.get(order) : explicit.size ? null : byPosition.get(order);
+      return { ...curve, voltage: matched?.voltage ?? null, voltageSource: matched?.source ?? '' };
+    });
+  }
+
+  function collectSpectrum(workbook, path, batch) {
+    const sheets = workbook.SheetNames.filter(isSpectrumSheet);
+    if (!sheets.length) {
+      batch.messages.push(path + ' · Spectrum 시트 없음');
+      return;
+    }
+    const preferred = sheets.find(name => /^(SPECTRUM|SPECTRA|SPECTRAL)$/.test(normHeader(name)));
+    if (preferred) sheets.splice(sheets.indexOf(preferred), 1);
+    if (preferred) sheets.unshift(preferred);
+    for (const sheetName of sheets) {
+      try {
+        const rows = readSpectrumSheetRows(workbook, sheetName);
+        const spectra = applySpectrumVoltages(workbook, sheetName, parseSpectrumRows(rows));
+        const firstLabel = path.replace(/\.(xls|xlsx)$/i, '').replace(/[\\/]/g, ' / ');
+        let label = firstLabel;
+        for (let suffix = 2; batch.labels.has(label); suffix++) label = firstLabel + ' (' + suffix + ')';
+        batch.labels.add(label);
+        const parts = path.replaceAll('\\', '/').split('/');
+        parts.pop();
+        const group = parts.join(' / ');
+        batch.samples.push({ label, path, sheetName, spectra, group, index: batch.samples.length });
+        const matched = spectra.filter(curve => curve.voltage !== null).length;
+        batch.messages.push(path + ' · ' + sheetName + ' · 전압 연결 ' + matched + '/' + spectra.length +
+          (matched ? ' (' + [...new Set(spectra.filter(curve => curve.voltageSource).map(curve => curve.voltageSource))].join(', ') + ')' : ''));
+        return;
+      } catch (error) {
+        batch.messages.push(path + ' · ' + sheetName + ' · ' + error.message);
+      }
+    }
+  }
+
+  function newSpectrumBatch() {
+    return { samples: [], messages: [], labels: new Set() };
+  }
+
+  function spectrumColorMap(keys) {
+    return new Map(keys.map((key, index) => [
+      key, keys.length <= colors.length ? colors[index] : 'hsl(' + Math.round((index * 137.508) % 360) + ', 66%, 40%)'
+    ]));
+  }
+
+  function spectrumCondition(curve, mode) {
+    if (mode === 'voltage' && curve.voltage !== null) {
+      return { key: 'v:' + curve.voltage, label: spectrumVoltageLabel(curve.voltage), voltage: curve.voltage };
+    }
+    return { key: 'o:' + curve.order, label: 'Order ' + curve.order, voltage: null };
+  }
+
+  function spectrumConditions(curves, mode) {
+    const conditions = new Map();
+    for (const curve of curves) {
+      const condition = spectrumCondition(curve, mode);
+      conditions.set(condition.key, condition);
+    }
+    return [...conditions.values()].sort((a, b) => {
+      if (a.voltage !== null && b.voltage !== null) return a.voltage - b.voltage;
+      if (a.voltage !== null) return -1;
+      if (b.voltage !== null) return 1;
+      return orderSort.compare(a.label, b.label);
+    });
+  }
+
+  function showSpectrumMessages(messages) {
+    const items = document.createDocumentFragment();
+    messages.forEach(message => {
+      const item = document.createElement('li');
+      item.textContent = message;
+      items.append(item);
+    });
+    spectrumUI.LoadMessages.replaceChildren(items);
+    spectrumUI.LoadDetails.hidden = !messages.length;
+    spectrumUI.LoadDetails.open = false;
+  }
+
+  function publishSpectrumBatch(batch, fileName, source) {
+    spectrumSamples = batch.samples;
+    spectrumSource = source;
+    spectrumDatasetVersion++;
+    const curves = spectrumSamples.flatMap(sample => sample.spectra);
+    const orders = new Set(curves.map(curve => curve.order));
+    const groupNames = [...new Set(spectrumSamples.map(sample => sample.group))].sort(orderSort.compare);
+    spectrumGroupColors = spectrumColorMap(groupNames);
+    const groupMembers = new Map(groupNames.map(group => [group, []]));
+    spectrumSamples.forEach(sample => groupMembers.get(sample.group).push(sample));
+    groupMembers.forEach(members => {
+      members.sort((a, b) => orderSort.compare(a.label, b.label));
+      members.forEach((sample, index) => { sample.groupStyle = index; });
+    });
+    const items = document.createDocumentFragment();
+    spectrumSamples.forEach(sample => {
+      const label = document.createElement('label');
+      label.className = 'sample-item spectrum-sample';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = String(sample.index);
+      checkbox.checked = sample.index === 0;
+      const name = document.createElement('span');
+      name.textContent = sample.label;
+      name.title = sample.path;
+      const count = document.createElement('small');
+      count.textContent = sample.spectra.length + '개 Order';
+      label.append(checkbox, name, count);
+      items.append(label);
+    });
+    spectrumUI.SampleList.replaceChildren(items);
+    spectrumUI.Controls.hidden = !spectrumSamples.length;
+    spectrumUI.Settings.hidden = !spectrumSamples.length;
+    spectrumUI.Order.value = '';
+    const mappedCount = curves.filter(curve => curve.voltage !== null).length;
+    spectrumUI.FileStatus.textContent = fileName + ' · ' + (spectrumSamples.length
+      ? spectrumSamples.length + '개 샘플, ' + orders.size + '종 Order · 전압 연결 ' + mappedCount + '/' + curves.length
+      : '읽을 수 있는 Spectrum 시트가 없습니다.');
+    showSpectrumMessages(batch.messages);
+    updateSpectrumSelection();
+  }
+
+  async function handleSpectrumZipUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    const version = ++spectrumUploadVersion;
+    const batch = newSpectrumBatch();
+    spectrumUI.FileStatus.textContent = file.name + ' · 읽는 중…';
+    showSpectrumMessages([]);
+    try {
+      const zip = await JSZip.loadAsync(file);
+      if (version !== spectrumUploadVersion) return;
+      for (const entry of excelZipEntries(zip)) {
+        try {
+          const buffer = await entry.async('arraybuffer');
+          if (version !== spectrumUploadVersion) return;
+          collectSpectrum(XLSX.read(buffer, { type: 'array' }), entry.name, batch);
+        } catch (error) {
+          batch.messages.push(entry.name + ' · ' + error.message);
+        }
+      }
+      if (!batch.samples.length) {
+        throw new Error(batch.messages.length ? '읽을 수 있는 Spectrum 시트가 없습니다.' : 'ZIP 안에 XLS 또는 XLSX 파일이 없습니다.');
+      }
+      publishSpectrumBatch(batch, file.name, 'spectrum');
+    } catch (error) {
+      if (version !== spectrumUploadVersion) return;
+      spectrumUI.FileStatus.textContent = file.name + ' · ' + error.message +
+        (spectrumSamples.length ? ' 기존 스펙트럼을 표시 중입니다.' : '');
+      showSpectrumMessages(batch.messages);
+    }
+  }
+
+  function selectedSpectrumSamples() {
+    return Array.from(spectrumUI.SampleList.querySelectorAll('input:checked'), checkbox => spectrumSamples[Number(checkbox.value)]);
+  }
+
+  function updateSpectrumSelection() {
+    const samples = selectedSpectrumSamples();
+    spectrumUI.SampleList.querySelectorAll('input').forEach(input => {
+      input.closest('label').classList.toggle('selected', input.checked);
+    });
+    spectrumUI.SelectAll.disabled = samples.length === spectrumSamples.length;
+    spectrumUI.ClearAll.disabled = samples.length === 0;
+    const mode = spectrumUI.LabelMode.value;
+    const previousCondition = spectrumUI.Order.value;
+    const allCurves = spectrumSamples.flatMap(sample => sample.spectra);
+    const allConditions = spectrumConditions(allCurves, mode);
+    spectrumConditionColors = spectrumColorMap(allConditions.map(condition => condition.key));
+    const conditions = spectrumConditions(samples.flatMap(sample => sample.spectra), mode);
+    const allLabel = mode === 'order' || !conditions.some(condition => condition.voltage !== null)
+      ? '전체 Order' : conditions.some(condition => condition.voltage === null) ? '전체 전압 / Order' : '전체 전압';
+    spectrumUI.Order.replaceChildren(new Option(allLabel, ''), ...conditions.map(condition => new Option(condition.label, condition.key)));
+    spectrumUI.Order.value = conditions.some(condition => condition.key === previousCondition) ? previousCondition : '';
+    spectrumUI.Order.disabled = !conditions.length;
+    spectrumUI.ColorMode.options[1].textContent = mode === 'order' ? 'Order별 (기존)' : '전압 / Order별';
+    drawSpectra();
+  }
+
+  function spectrumDash(index) {
+    return spectrumDashes[index] ?? (8 + (index % 8) * 2) + 'px,3px,2px,3px,' + (2 + Math.floor(index / 8) * 2) + 'px,4px';
+  }
+
+  function spectrumLegendKeys(curves, mode, colorByFolder) {
+    const samples = [...new Set(curves.map(curve => curve.sample))];
+    if (colorByFolder) {
+      const dashForSample = new Map(curves.map(curve => [curve.sample, curve.dash]));
+      return samples.map(sample => ({
+        label: sample.label, color: spectrumGroupColors.get(sample.group), dash: dashForSample.get(sample)
+      }));
+    }
+    const keys = spectrumConditions(curves, mode).map(condition => ({
+      label: condition.label, color: spectrumConditionColors.get(condition.key), dash: 'solid'
+    }));
+    if (samples.length > 1) {
+      keys.push(...samples.map(sample => ({ label: sample.label, color: '#333', dash: spectrumDash(sample.index) })));
+    }
+    return keys;
+  }
+
+  function renderSpectrumLegend(keys) {
+    spectrumUI.LegendLabel.textContent = '범례 (' + keys.length + ')';
+    setHTML('spectrumLegendKeys', keys.map(({ label, color, dash }) => {
+      const name = escapeHtml(label);
+      const strokeDash = dash === 'solid' ? '' : ' stroke-dasharray="' + dash.replaceAll('px', '') + '"';
+      return '<div class="spectrum-key" title="' + name + '">' +
+        '<svg width="32" height="12" aria-hidden="true"><line x1="0" y1="6" x2="32" y2="6" stroke="' +
+        color + '" stroke-width="2.4"' + strokeDash + '/></svg><span>' + name + '</span></div>';
+    }).join(''));
+  }
+
+  function drawSpectra() {
+    const samples = selectedSpectrumSamples();
+    const selectedCondition = spectrumUI.Order.value;
+    const mode = spectrumUI.LabelMode.value;
+    const colorByFolder = spectrumUI.ColorMode.value === 'folder';
+    const normalized = spectrumUI.Intensity.value === 'normalized';
+    const curves = samples.flatMap(sample => sample.spectra.flatMap(curve => {
+      const condition = spectrumCondition(curve, mode);
+      if (selectedCondition && condition.key !== selectedCondition) return [];
+      const displayed = normalized && curve.normalization > 0
+        ? curve.intensity.map(value => value === null ? null : value / curve.normalization)
+        : curve.intensity;
+      return [{
+        ...curve, sample, condition, displayed,
+        color: colorByFolder ? spectrumGroupColors.get(sample.group) : spectrumConditionColors.get(condition.key),
+        dash: spectrumDash(colorByFolder ? sample.groupStyle : sample.index)
+      }];
+    }));
+    spectrumUI.PeakSection.hidden = !curves.length;
+    spectrumUI.Legend.hidden = !curves.length;
+    spectrumUI.Empty.hidden = Boolean(curves.length);
+    spectrumUI.Plot.hidden = !curves.length;
+    if (!curves.length) {
+      spectrumChart = null;
+      if (spectrumUI.Plot.data) Plotly.purge(spectrumUI.Plot);
+      spectrumUI.Empty.textContent = spectrumSamples.length
+        ? '그래프에 표시할 샘플을 선택하세요.'
+        : 'Spectrum 시트가 포함된 Excel ZIP을 열면 여기에 그래프가 표시됩니다.';
+      return;
+    }
+
+    const min = getInput('spectrumXMin');
+    const max = getInput('spectrumXMax');
+    const validRange = min === null || max === null || min < max;
+    spectrumUI.RangeMessage.hidden = validRange;
+    spectrumUI.RangeMessage.textContent = validRange ? '' : '최소 파장은 최대 파장보다 작아야 합니다. 기본 범위를 표시합니다.';
+    const range = validRange && (min !== null || max !== null) ? [min, max] : validRange ? null : [380, 780];
+    const lineWidth = Math.max(0.8, Math.min(4, getInput('spectrumLineWidth') ?? 2.2));
+    const layout = baseLayout('Wavelength (nm)', normalized ? 'Normalized intensity (a.u.)' : 'Spectrum intensity (a.u.)');
+    layout.margin = { l: 75, r: 28, t: 24, b: 68, pad: 4 };
+    layout.showlegend = false;
+    layout.hovermode = 'closest';
+    layout.uirevision = spectrumDatasetVersion;
+    layout.xaxis.uirevision = String(spectrumDatasetVersion) + ':' + String(range);
+    layout.yaxis.uirevision = String(spectrumDatasetVersion) + ':' + String(normalized);
+    if (range) layout.xaxis.range = range;
+    applyGlobalGraphFont(layout);
+    syncGraphBoldClass(spectrumUI.Plot);
+
+    const traces = curves.map(curve => {
+      const sample = escapeHtml(curve.sample.label).replaceAll('%', '&#37;');
+      const condition = curve.condition.label;
+      const other = curve.voltage === null ? '' : mode === 'voltage'
+        ? ' · Order ' + curve.order : ' · ' + spectrumVoltageLabel(curve.voltage);
+      return {
+        x: curve.wavelength, y: curve.displayed, customdata: curve.intensity,
+        name: sample + ' · ' + condition, type: 'scatter', mode: 'lines', connectgaps: false,
+        line: { color: curve.color, width: lineWidth, dash: curve.dash, simplify: false },
+        hovertemplate: 'λ %{x:.4~g} nm<br>' +
+          (normalized ? 'Normalized %{y:.5~g}<br>' : '') +
+          'Raw %{customdata:.6~g}<extra>' + sample + ' · ' + condition + other + '</extra>'
+      };
+    });
+    const keys = spectrumLegendKeys(curves, mode, colorByFolder);
+    const conditionTitle = selectedCondition ? curves[0].condition.label : spectrumUI.Order.selectedOptions[0].textContent;
+    spectrumChart = { curves, normalized, keys, conditionTitle };
+    Plotly.react(spectrumUI.Plot, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['toImage'] });
+    renderSpectrumLegend(keys);
+
+    const rows = curves.map(curve =>
+      '<tr><td>' + escapeHtml(curve.sample.label) + '</td><td title="' + escapeHtml(curve.voltageSource) + '">' +
+      (curve.voltage ?? '–') + '</td><td>' + curve.order +
+      '</td><td>' + formatNumber(curve.peakWavelength) + '</td><td>' + formatNumber(curve.peakIntensity) + '</td></tr>'
+    );
+    setHTML('spectrumPeakTable', '<table class="data-table"><thead><tr><th scope="col">샘플</th>' +
+      '<th scope="col">전압 (V)</th><th scope="col">Order</th><th scope="col">피크 파장 (nm)</th><th scope="col">원본 피크 강도</th>' +
+      '</tr></thead><tbody>' + rows.join('') + '</tbody></table>');
+    const visibleSamples = new Set(curves.map(curve => curve.sample)).size;
+    spectrumUI.ResultStatus.textContent = visibleSamples + '/' + samples.length + '개 샘플 표시 · ' +
+      curves.length + '개 스펙트럼 · 피크는 원본 전체 범위 기준' +
+      (normalized ? ' · 정규화는 Order별 최대 절댓값 기준' : '');
+  }
+
+  async function saveSpectrumPng() {
+    if (!spectrumChart || !spectrumUI.Plot.data?.length) return;
+    spectrumUI.SavePng.disabled = true;
+    try {
+      const { keys, conditionTitle } = spectrumChart;
+      const plot = spectrumUI.Plot;
+      const layout = {
+        ...plot.layout,
+        xaxis: { ...plot.layout.xaxis }, yaxis: { ...plot.layout.yaxis },
+        showlegend: true,
+        autosize: false,
+        title: { text: conditionTitle, x: 0.5, xanchor: 'center' },
+        margin: { l: 110, r: 60, t: 65, b: 105, pad: 4 },
+        legend: { orientation: 'v', x: 1.02, y: 1, xanchor: 'left', yanchor: 'top' }
+      };
+      applyGlobalGraphFont(layout);
+      // Preserve the active color and line-style legend in the exported figure.
+      const traces = plot.data.map(trace => ({ ...trace, showlegend: false }));
+      keys.forEach(({ label, color, dash }) => traces.push({
+        x: [null], y: [null], type: 'scatter', mode: 'lines', hoverinfo: 'skip',
+        name: escapeHtml(label.length > 36 ? label.slice(0, 35) + '…' : label),
+        showlegend: true, line: { color, dash, width: 2.6 }
+      }));
+      const uri = await Plotly.toImage({ data: traces, layout }, {
+        format: 'png', width: 1450, height: Math.max(950, keys.length * 28 + 155), scale: 1.5
+      });
+      const link = document.createElement('a');
+      link.href = uri;
+      link.download = 'OLED_Emission_Spectra.png';
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      alert('스펙트럼 그림을 저장하지 못했습니다. ' + error.message);
+    } finally {
+      spectrumUI.SavePng.disabled = false;
+    }
+  }
+
+  function exportSpectrumExcel() {
+    if (!spectrumChart) return;
+    const { curves, normalized } = spectrumChart;
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(curves.map(curve => ({
+      Sample: curve.sample.label,
+      Order: curve.order,
+      'Peak wavelength (nm)': curve.peakWavelength,
+      'Peak raw intensity': curve.peakIntensity,
+      Normalized: normalized,
+      'Voltage (V)': curve.voltage,
+      'Voltage source': curve.voltageSource,
+      Folder: curve.sample.group,
+      'Source file': curve.sample.path,
+      'Source sheet': curve.sample.sheetName
+    }))), 'Order-Peak Summary');
+
+    const headings = ['Sample', 'Order', 'Wavelength (nm)', 'Raw intensity', 'Displayed intensity', 'Voltage (V)', 'Folder'];
+    let rows = [headings];
+    let part = 1;
+    const samples = new Map();
+    for (const curve of curves) {
+      if (!samples.has(curve.sample)) samples.set(curve.sample, []);
+      samples.get(curve.sample).push(curve);
+      curve.wavelength.forEach((wavelength, index) => {
+        if (curve.intensity[index] === null) return;
+        if (rows.length === 1048576) {
+          XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), part === 1 ? 'All Order Spectra' : 'All Order Spectra ' + part);
+          part++;
+          rows = [headings];
+        }
+        rows.push([curve.sample.label, curve.order, wavelength, curve.intensity[index], curve.displayed[index], curve.voltage, curve.sample.group]);
+      });
+    }
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), part === 1 ? 'All Order Spectra' : 'All Order Spectra ' + part);
+
+    const usedNames = new Set(workbook.SheetNames.map(name => name.toLowerCase()));
+    for (const [sample, spectra] of samples) {
+      const base = sample.label.replace(/[\\/*?:\[\]\u0000-\u001F]/g, '_').replace(/^'+|'+$/g, '').trim() || 'Sample';
+      for (let start = 0; start < spectra.length; start += 8191) {
+        const columns = [{ name: 'Wavelength (nm)', data: spectra[0].wavelength }];
+        spectra.slice(start, start + 8191).forEach(curve => {
+          const condition = 'Order ' + curve.order + (curve.voltage === null ? '' : ' (' + spectrumVoltageLabel(curve.voltage) + ')');
+          columns.push({ name: condition + ' Raw', data: curve.intensity });
+          columns.push({ name: condition + ' Displayed', data: curve.displayed });
+        });
+        let name = base.slice(0, 31).replace(/'+$/, '');
+        for (let suffix = 2; usedNames.has(name.toLowerCase()) || /^history$/i.test(name); suffix++) {
+          const tail = ' (' + suffix + ')';
+          name = base.slice(0, 31 - tail.length) + tail;
+        }
+        usedNames.add(name.toLowerCase());
+        XLSX.utils.book_append_sheet(workbook, sheetFromColumns(columns), name);
+      }
+    }
+    XLSX.writeFile(workbook, 'OLED_Emission_Spectra.xlsx');
+  }
+
+  spectrumUI.Pick.addEventListener('click', () => spectrumUI.FileInput.click());
+  spectrumUI.FileInput.addEventListener('change', handleSpectrumZipUpload);
+  spectrumUI.SampleList.addEventListener('change', updateSpectrumSelection);
+  [spectrumUI.SelectAll, spectrumUI.ClearAll].forEach(button => {
+    button.addEventListener('click', () => {
+      spectrumUI.SampleList.querySelectorAll('input').forEach(input => { input.checked = button === spectrumUI.SelectAll; });
+      updateSpectrumSelection();
+    });
+  });
+  spectrumUI.LabelMode.addEventListener('change', updateSpectrumSelection);
+  [spectrumUI.Order, spectrumUI.ColorMode, spectrumUI.Intensity, spectrumUI.XMin, spectrumUI.XMax, spectrumUI.LineWidth].forEach(control => {
+    control.addEventListener('change', drawSpectra);
+  });
+  spectrumUI.FontSize.addEventListener('change', () => setGraphFontSize(spectrumUI.FontSize.value));
+  spectrumUI.FontBold.addEventListener('change', () => setGraphBold(spectrumUI.FontBold.checked));
+  spectrumUI.Reset.addEventListener('click', () => {
+    spectrumUI.XMin.value = 380;
+    spectrumUI.XMax.value = 780;
+    spectrumUI.LineWidth.value = 2.2;
+    drawSpectra();
+  });
+  spectrumUI.SavePng.addEventListener('click', saveSpectrumPng);
+  spectrumUI.SaveExcel.addEventListener('click', exportSpectrumExcel);
 
   function exportExcel() {
     const ordered = selectedSamples.filter(s => masterData[s]);
