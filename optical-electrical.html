@@ -1692,7 +1692,7 @@
         <div id="spectrumCiePlot" aria-label="선택한 스펙트럼의 CIE 1931 x, y 색도도"></div>
         <p class="spectrum-status spectrum-cie-source">원본 스펙트럼과
           <a href="https://doi.org/10.25039/CIE.DS.xvudnb9b" target="_blank" rel="noopener">CIE 1931 2° 등색함수</a>로 계산 ·
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> 데이터
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> 데이터 · 배경색은 sRGB 근사 표시
         </p>
       </article>
 
@@ -5109,6 +5109,55 @@
   ];
   const cieLastNm = cieFirstNm + cieCmf.length - 1;
   const cieLocus = cieCmf.map(([x, y, z]) => [x / (x + y + z), y / (x + y + z)]);
+  const ciePlotXMax = .82;
+  const ciePlotYMax = .90;
+  let cieBackgroundImage;
+
+  function cieSrgbByte(linear) {
+    const encoded = linear <= .0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - .055;
+    return Math.round(255 * encoded);
+  }
+
+  function cieColorBackground() {
+    if (cieBackgroundImage) return cieBackgroundImage;
+    const canvas = document.createElement('canvas');
+    canvas.width = 656;
+    canvas.height = 720;
+    const { width, height } = canvas;
+    const context = canvas.getContext('2d');
+    const pixels = context.createImageData(width, height);
+
+    for (let row = 0; row < height; row++) {
+      const y = ciePlotYMax * (1 - (row + .5) / height);
+      for (let col = 0; col < width; col++) {
+        const x = ciePlotXMax * (col + .5) / width;
+        const z = 1 - x - y;
+        if (z < 0) continue;
+        // With X+Y+Z = 1, apply the D65 XYZ-to-linear-sRGB matrix (W3C CSS Color 4).
+        const r = 3.24097 * x - 1.53738 * y - .49861 * z;
+        const g = -.96924 * x + 1.87597 * y + .04156 * z;
+        const b = .05563 * x - .20398 * y + 1.05697 * z;
+        // Shift out-of-gamut colors toward neutral and normalize the brightest channel.
+        const floor = Math.min(0, r, g, b);
+        const scale = Math.max(r, g, b) - floor;
+        const i = 4 * (row * width + col);
+        pixels.data[i] = cieSrgbByte((r - floor) / scale);
+        pixels.data[i + 1] = cieSrgbByte((g - floor) / scale);
+        pixels.data[i + 2] = cieSrgbByte((b - floor) / scale);
+        pixels.data[i + 3] = 255;
+      }
+    }
+    context.putImageData(pixels, 0, 0);
+    context.globalCompositeOperation = 'destination-in';
+    context.beginPath();
+    const toPixel = ([x, y]) => [width * x / ciePlotXMax, height * (1 - y / ciePlotYMax)];
+    context.moveTo(...toPixel(cieLocus[0]));
+    for (const xy of cieLocus.slice(1)) context.lineTo(...toPixel(xy));
+    context.closePath();
+    context.fill();
+    cieBackgroundImage = canvas.toDataURL('image/png');
+    return cieBackgroundImage;
+  }
 
   function interpolateCieCmf(wavelength, channel) {
     const offset = wavelength - cieFirstNm;
@@ -5161,11 +5210,11 @@
       return;
     }
     const line = [ ...cieLocus, cieLocus[0] ];
-    const labels = [440, 470, 490, 500, 510, 520, 540, 560, 580, 600, 630];
-    const background = {
+    const labels = [440, 470, 490, 500, 510, 520, 540, 560, 580, 600, 630, 700];
+    const outline = {
       x: line.map(point => point[0]), y: line.map(point => point[1]),
-      type: 'scatter', mode: 'lines', line: { color: '#626873', width: 1.6 },
-      fill: 'toself', fillcolor: '#fafbfe', hoverinfo: 'skip', showlegend: false
+      type: 'scatter', mode: 'lines', line: { color: '#424750', width: 1 },
+      hoverinfo: 'skip', showlegend: false
     };
     const points = {
       x: valid.map(curve => curve.chromaticity.x), y: valid.map(curve => curve.chromaticity.y),
@@ -5173,7 +5222,7 @@
       type: 'scatter', mode: 'markers', showlegend: false,
       marker: {
         size: 10, color: valid.map(curve => curve.color), symbol: valid.map(curve => curve.symbol),
-        line: { color: '#fff', width: .8 }
+        line: { color: '#fff', width: 2.25 }
       },
       hovertemplate: '%{text}<br>x = %{x:.4f}<br>y = %{y:.4f}<extra></extra>'
     };
@@ -5182,18 +5231,27 @@
     layout.showlegend = false;
     layout.hovermode = 'closest';
     layout.uirevision = spectrumDatasetVersion;
-    Object.assign(layout.xaxis, { range: [0, .82], dtick: .1, constrain: 'domain' });
-    Object.assign(layout.yaxis, { range: [0, .90], dtick: .1, scaleanchor: 'x', scaleratio: 1, constrain: 'domain' });
+    Object.assign(layout.xaxis, { range: [0, ciePlotXMax], dtick: .1, constrain: 'domain' });
+    Object.assign(layout.yaxis, { range: [0, ciePlotYMax], dtick: .1, scaleanchor: 'x', scaleratio: 1, constrain: 'domain' });
+    layout.images = [{
+      source: cieColorBackground(), xref: 'x', yref: 'y', x: 0, y: ciePlotYMax,
+      xanchor: 'left', yanchor: 'top', sizex: ciePlotXMax, sizey: ciePlotYMax,
+      sizing: 'stretch', opacity: .93, layer: 'below'
+    }];
     layout.annotations = labels.map(nm => {
       const [x, y] = cieLocus[nm - cieFirstNm];
       const labelOnLeft = nm >= 520 && nm <= 540;
       return { x, y, text: String(nm), showarrow: false, xshift: labelOnLeft ? -8 : 9,
         xanchor: labelOnLeft ? 'right' : 'left', yshift: nm <= 470 ? 11 : 5,
-        font: { color: '#53606f' } };
+        bgcolor: 'rgba(255,255,255,.78)', borderpad: 1, font: { color: '#354252' } };
     });
     applyGlobalGraphFont(layout);
     syncGraphBoldClass(spectrumUI.CiePlot);
-    Plotly.react(spectrumUI.CiePlot, [background, points], layout, {
+    const markerHalo = {
+      x: points.x, y: points.y, type: 'scatter', mode: 'markers', showlegend: false, hoverinfo: 'skip',
+      marker: { size: 13, color: '#fff', symbol: points.marker.symbol, line: { color: '#222632', width: .9 } }
+    };
+    Plotly.react(spectrumUI.CiePlot, [outline, markerHalo, points], layout, {
       responsive: true, displaylogo: false, modeBarButtonsToRemove: ['toImage']
     });
   }
