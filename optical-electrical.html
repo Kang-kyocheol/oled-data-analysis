@@ -2489,13 +2489,9 @@
     if (optical && viewingAngleUI.Lambertian.checked && reference && measuredCount) {
       const angles = Array.from({ length: 181 }, (_, index) => index - 90);
       const scale = normalize ? 1 : reference.zero;
-      const isCosine = metric.key === 'Lcos';
-      const values = angles.map(angle => {
-        if (!isCosine) return scale;
-        return Math.abs(angle) === 90 ? 0 : scale * Math.cos(angle * Math.PI / 180);
-      });
+      const values = angles.map(angle => Math.abs(angle) === 90 ? 0 : scale * Math.cos(angle * Math.PI / 180));
       traces.unshift(viewingAngleTrace(angles, values, polar, {
-        name: 'Lambertian · ' + (isCosine ? 'cos θ' : 'L(θ) = L(0°)') +
+        name: 'Lambertian · ' + (normalize ? 'cos θ' : '0° 값 × cos θ') +
           (!normalize && measuredCount > 1 ? ' · ' + escapeHtml(reference.label) + ' 0°' : ''),
         mode: 'lines', line: { color: '#798697', dash: 'dot', width: 2.5 }
       }));
