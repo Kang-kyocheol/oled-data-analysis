@@ -1309,6 +1309,14 @@
       border-top: 1px solid var(--line);
     }
     .spectrum-display-controls { display: grid; gap: 10px; }
+    .spectrum-angle-toggle { margin-top: 14px; }
+    .spectrum-angle-editor { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .spectrum-angle-editor .spectrum-toolbar { align-items: end; margin-bottom: 8px; }
+    .spectrum-angle-editor .field { min-width: 130px; flex: 1; }
+    .spectrum-angle-editor .table-wrap { max-height: 298px; margin-top: 8px; }
+    .spectrum-angle-editor th { position: sticky; top: 0; z-index: 1; }
+    .spectrum-angle-editor td input { width: 94px; padding: 5px 7px; }
+    .spectrum-angle-editor td input[readonly] { background: #f2f4f6; color: #555; }
     .sample-list.spectrum-sample-list { height: auto; max-height: 172px; }
     .spectrum-sample, .spectrum-check {
       display: flex;
@@ -1628,6 +1636,26 @@
           <summary>파일별 읽기 결과</summary>
           <ul id="spectrumLoadMessages"></ul>
         </details>
+        <label id="spectrumAngleToggle" class="spectrum-check spectrum-angle-toggle" hidden>
+          <input id="spectrumAngleEnabled" type="checkbox" aria-controls="spectrumAngleEditor"> 시야각 제작
+        </label>
+        <div id="spectrumAngleEditor" class="spectrum-angle-editor" hidden>
+          <div id="spectrumAngleInputs">
+            <div class="spectrum-toolbar">
+              <div class="field">
+                <label for="spectrumAngleSample">각도를 입력할 샘플</label>
+                <select id="spectrumAngleSample"></select>
+              </div>
+              <div class="field">
+                <label for="spectrumAngleBulk">각도 일괄 입력 (°)</label>
+                <input id="spectrumAngleBulk" type="text" placeholder="0, 10, 20, 30, 40, 50, 60">
+              </div>
+              <button class="action" type="button" id="spectrumAngleApply">ORDER 순서로 적용</button>
+            </div>
+          </div>
+          <p class="spectrum-status" id="spectrumAngleStatus" role="status"></p>
+          <div class="table-wrap" id="spectrumAngleTable" hidden></div>
+        </div>
         <div id="spectrumControls" class="spectrum-controls" hidden>
           <div>
             <div class="spectrum-sample-heading">
@@ -1738,7 +1766,7 @@
       <div class="section-heading">
         <div>
           <h2 id="viewingAngleTitle">Viewing Angle</h2>
-          <p>CF 행에서 측정한 각도별 휘도, 효율, 색도를 비교합니다.</p>
+          <p>측정 파일에서 불러온 각도와 ORDER별로 입력한 각도로 휘도, 효율, 색도를 비교합니다.</p>
         </div>
       </div>
       <article class="card viewing-angle-card">
@@ -2273,8 +2301,8 @@
   }
 
   const viewingAngleMetrics = [
-    { key: 'L', label: '휘도', axis: 'Luminance (cd/m²)', normalize: true, header: /^(?:L|LUMINANCE|휘도)(?:CDM2)?$/ },
-    { key: 'Lcos', label: '휘도 × cos θ', axis: 'Luminance × cos θ (cd/m²)', normalize: true, header: /^(?:L|LUMINANCE|휘도)(?:CDM2)?(?:COS|COSANGLE|COSΘ|COSθ)$/ },
+    { key: 'L', label: '휘도', axis: 'Luminance (cd/m²)', normalize: true, header: /^(?:(?:L|LUMINANCE|휘도)(?:CDM2)?|CDM2)$/ },
+    { key: 'Lcos', label: '휘도 × cos θ', axis: 'Luminance × cos θ (cd/m²)', normalize: true, header: /^(?:L|LUMINANCE|휘도)(?:CDM2)?(?:COS|COSANGLE|COSΘ)(?:CDM2)?$/ },
     { key: 'CE', label: '전류 효율', axis: 'Current efficiency (cd/A)', normalize: true, header: /^(?:CE|CURRENTEFFICIENCY|전류효율)(?:CDA)?$/ },
     { key: 'PE', label: '전력 효율', axis: 'Power efficiency (lm/W)', normalize: true, header: /^(?:PE|POWEREFFICIENCY|전력효율)(?:LMW)?$/ },
     { key: 'EQE', label: '외부양자효율 (EQE)', axis: 'EQE (%)', normalize: true, header: /^(?:EQE|EXTERNALQUANTUMEFFICIENCY|외부양자효율)$/ },
@@ -2289,87 +2317,142 @@
       .map(key => [key, document.getElementById('viewingAngle' + key)])
   );
   let viewingAngleSamples = [];
+  let nativeViewingAngleSamples = [];
   let viewingAngleDatasetVersion = 0;
-  let viewingAngleUploadVersion = 0;
 
   function cfModeColumn(header) {
     return header.findIndex(value => /^(?:MODE|MEASUREMENTMODE|측정모드)$/.test(normHeader(value)));
   }
 
-  function parseViewingAngleRows(rows) {
-    const runs = [];
+  function angleColumn(header) {
+    return header.findIndex(value =>
+      /^(?:VIEWINGANGLE|MEASUREMENTANGLE|ANGLE|시야각|측정각도|각도)(?:DEG(?:REE)?S?)?$/
+        .test(normHeader(value).replace(/[^A-Z0-9가-힣]/g, ''))
+    );
+  }
+
+  function readAngle(value) {
+    const name = String(value ?? '').normalize('NFKC').trim().replace(/\s*(?:\(\s*(?:°|deg)\s*\)|°|deg)\s*$/i, '');
+    return spectrumNumber(name);
+  }
+
+  function viewingAngleCos(angle) {
+    return Math.abs(angle) === 90 ? 0 : Math.cos(angle * Math.PI / 180);
+  }
+
+  function withCorrectedLuminance(point) {
+    if (!Number.isFinite(point.Lcos) && Number.isFinite(point.L) && Number.isFinite(point.angle) && Math.abs(point.angle) <= 90) {
+      return { ...point, Lcos: point.L * viewingAngleCos(point.angle) };
+    }
+    return point;
+  }
+
+  function readAngleMeasurementTables(rows, sheet) {
+    const tables = [];
     let columns = null;
-    let run = null;
+    let records = null;
     for (const row of rows) {
       const mode = cfModeColumn(row);
-      if (mode >= 0) {
-        const angle = row.findIndex(value =>
-          /^(?:VIEWINGANGLE|MEASUREMENTANGLE|ANGLE|시야각|측정각도|각도)(?:DEG(?:REE)?S?)?$/
-            .test(normHeader(value).replace(/[^A-Z0-9가-힣]/g, ''))
-        );
-        const metrics = viewingAngleMetrics.map(metric => [
+      const order = row.findIndex(isSpectrumOrderHeader);
+      const angle = angleColumn(row);
+      const id = row.findIndex(value => /^(?:POINT|POINTNO|INDEX)$/.test(normHeader(value)));
+      const metrics = viewingAngleMetrics.map(metric => [
           metric.key,
           row.findIndex(value => typeof metric.header === 'function'
             ? metric.header(value)
             : metric.header.test(normHeader(value).replace(/[^A-Z0-9가-힣Θθ]/g, '')))
-        ]).filter(([, index]) => index >= 0);
-        columns = angle >= 0 && metrics.length ? {
-          mode, angle, metrics, point: row.findIndex(value => /^(?:POINT|POINTNO|INDEX)$/.test(normHeader(value)))
-        } : null;
-        run = null;
+      ]).filter(([, index]) => index >= 0);
+      const hasMeasurement = metrics.some(([key]) => key === 'L' || key === 'Lcos');
+      const hasVoltage = metrics.some(([key]) => key === 'V');
+      if ((angle >= 0 && (metrics.length || order >= 0)) ||
+          (hasMeasurement && (mode >= 0 || order >= 0 || id >= 0 || hasVoltage))) {
+        columns = { mode, angle, order, id, metrics };
+        records = [];
+        tables.push({ sheet, records });
+        continue;
+      }
+      if (mode >= 0 || order >= 0 || angle >= 0 || row.some(isVoltageHeader)) {
+        columns = null;
         continue;
       }
       if (!columns) continue;
-      const kind = normHeader(row[columns.mode]);
-      if (kind !== 'CF') {
-        if (kind) run = null;
-        continue;
-      }
-      const angle = spectrumNumber(String(row[columns.angle] ?? '').trim().replace(/\s*(?:\(°\)|°|deg)$/i, ''));
-      if (!Number.isFinite(angle)) continue;
-      const point = { angle, id: row[columns.point] ?? null };
+      const point = {
+        angle: readAngle(row[columns.angle]),
+        id: row[columns.id] ?? null,
+        order: spectrumOrderId(row[columns.order]),
+        measurementMode: normHeader(row[columns.mode]),
+        sheet
+      };
       for (const [key, index] of columns.metrics) {
-        const value = spectrumNumber(row[index]);
+        const value = key === 'V' ? spectrumVoltage(row[index]) : spectrumNumber(row[index]);
         if (Number.isFinite(value)) point[key] = value;
       }
-      if (!columns.metrics.some(([key]) => Number.isFinite(point[key]))) continue;
-      if (!run || (angle === 0 && run.some(entry => entry.angle === 0))) {
-        run = [];
-        runs.push(run);
-      }
-      run.push(point);
+      if (point.order !== null || Number.isFinite(point.angle) ||
+          columns.metrics.some(([key]) => Number.isFinite(point[key]))) records.push(point);
     }
-    return runs.map(points => points.sort((a, b) => a.angle - b.angle));
+    for (const table of tables) {
+      const hasAngularSweep = table.records.some(point => Number.isFinite(point.angle) && point.angle !== 0 && point.measurementMode !== 'CF');
+      if (!hasAngularSweep) {
+        table.records.forEach(point => {
+          if (point.angle === 0 && /^(?:IVL|JVL|IV|JV)$/.test(point.measurementMode)) point.angle = NaN;
+        });
+      }
+    }
+    return tables.filter(table => table.records.length);
   }
 
-  function collectViewingAngle(batch, path, runs, sheet = '') {
-    if (!runs.length) return;
+  function collectViewingAngle(batch, path, tables) {
     const base = measurementStem(path).replace(/[\\/]/g, ' / ');
     const parts = path.replaceAll('\\', '/').split('/');
     const folder = parts.slice(0, -1).join(' / ');
-    runs.forEach((points, index) => {
-      const name = runs.length === 1 ? base : base + ' · CF ' + (index + 1);
+    const runs = [];
+    for (const { records } of tables) {
+      let run = null;
+      for (const point of records) {
+        if (point.measurementMode !== 'CF') {
+          if (point.measurementMode) run = null;
+          continue;
+        }
+        if (!run || (point.angle === 0 && run.some(entry => entry.angle === 0))) {
+          run = [];
+          runs.push(run);
+        }
+        run.push(point);
+      }
+    }
+    const hasViewingData = point => Number.isFinite(point.angle) &&
+      viewingAngleMetrics.some(({ key }) => Number.isFinite(point[key]));
+    const measuredRuns = runs.filter(records => records.some(hasViewingData));
+    measuredRuns.forEach((records, index) => {
+      const name = measuredRuns.length === 1 ? base : base + ' · CF ' + (index + 1);
       let label = name;
       for (let suffix = 2; batch.some(sample => sample.label === label); suffix++) label = name + ' (' + suffix + ')';
-      batch.push({ label, path, sheet, folder, points });
+      const points = records.filter(hasViewingData)
+        .map(point => withCorrectedLuminance({ ...point, angleSource: 'File', record: point }));
+      points.sort((a, b) => a.angle - b.angle);
+      batch.push({ key: 'cf:' + label, label, path, sheet: records[0].sheet, folder, records, points });
     });
   }
 
-  function collectWorkbookViewingAngle(batch, path, workbook) {
-    workbook.SheetNames.filter(name => !isSpectrumSheet(name)).forEach(sheet => {
+  function workbookAngleMeasurementTables(workbook, path) {
+    return workbook.SheetNames.filter(name => !isSpectrumSheet(name)).flatMap(sheet => {
       try {
-        collectViewingAngle(batch, path, parseViewingAngleRows(readSpectrumSheetRows(workbook, sheet)), sheet);
+        return readAngleMeasurementTables(readSpectrumSheetRows(workbook, sheet), sheet);
       } catch (error) {
-        console.warn('CF skip:', path, sheet, error);
+        console.warn('Angle measurement skip:', path, sheet, error);
+        return [];
       }
     });
   }
 
-  function publishViewingAngle(samples) {
+  function publishViewingAngle(samples, reset = false) {
+    const checks = new Map(reset ? [] : Array.from(viewingAngleUI.Samples.querySelectorAll('input'), input =>
+      [viewingAngleSamples[Number(input.value)]?.key, input.checked]
+    ));
     viewingAngleSamples = samples;
-    viewingAngleDatasetVersion++;
-    viewingAngleUI.Section.hidden = !samples.length;
-    viewingAngleUI.Nav.hidden = !samples.length;
+    if (reset) viewingAngleDatasetVersion++;
+    viewingAngleUI.Section.hidden = !spectrumUI.AngleEnabled.checked;
+    viewingAngleUI.Nav.hidden = viewingAngleUI.Section.hidden;
     const folders = [...new Set(samples.map(sample => sample.folder || sample.label))];
     const colorsByFolder = spectrumColorMap(folders);
     const memberByFolder = new Map();
@@ -2386,7 +2469,7 @@
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.value = String(index);
-      box.checked = true;
+      box.checked = checks.get(sample.key) ?? true;
       const name = document.createElement('span');
       name.textContent = sample.label;
       label.append(box, name);
@@ -2396,7 +2479,8 @@
     const selected = viewingAngleUI.Metric.value;
     const metrics = viewingAngleMetrics.filter(metric => samples.some(sample => sample.points.some(point => Number.isFinite(point[metric.key]))));
     viewingAngleUI.Metric.replaceChildren(...metrics.map(metric => new Option(metric.label, metric.key)));
-    if (metrics.some(metric => metric.key === selected)) viewingAngleUI.Metric.value = selected;
+    if (!reset && metrics.some(metric => metric.key === selected)) viewingAngleUI.Metric.value = selected;
+    else if (metrics.some(metric => metric.key === 'Lcos')) viewingAngleUI.Metric.value = 'Lcos';
     drawViewingAngle();
   }
 
@@ -2451,32 +2535,36 @@
     const samples = selectedViewingAngleSamples();
     const metric = viewingAngleMetrics.find(item => item.key === viewingAngleUI.Metric.value);
     const polar = viewingAngleUI.Format.value === 'polar';
-    const optical = metric?.key === 'L' || metric?.key === 'Lcos';
+    const optical = metric?.key === 'Lcos';
     viewingAngleUI.NormalizeLabel.hidden = !metric?.normalize;
     viewingAngleUI.LambertianLabel.hidden = !optical;
     const normalize = Boolean(metric?.normalize && viewingAngleUI.Normalize.checked);
     const traces = [];
-    let reference = null;
+    const references = [];
     let measuredCount = 0;
+    let plottedPoints = 0;
     let mirrored = false;
     for (const sample of metric ? samples : []) {
-      const zero = sample.points.find(point => point.angle === 0 && Number.isFinite(point[metric.key]))?.[metric.key];
+      const points = sample.points.filter(point =>
+        Number.isFinite(point[metric.key]) && (!polar || Math.abs(point.angle) <= 90)
+      );
+      if (!points.length) continue;
+      const zeroPoint = points.find(point => point.angle === 0);
+      const zero = optical ? zeroPoint?.L ?? zeroPoint?.Lcos : zeroPoint?.[metric.key];
       if (normalize && !(zero > 0)) continue;
-      const points = polar ? sample.points.filter(point => Math.abs(point.angle) <= 90) : sample.points;
       const angles = points.map(point => point.angle);
-      const values = points.map(point => Number.isFinite(point[metric.key]) ? point[metric.key] / (normalize ? zero : 1) : null);
-      if (values.every(value => value === null)) continue;
-      if (!reference && zero > 0) reference = { label: sample.label, zero };
+      const values = points.map(point => point[metric.key] / (normalize ? zero : 1));
+      if (zero > 0) references.push({ sample, zero });
       measuredCount++;
+      plottedPoints += points.length;
       const group = sample.label;
       traces.push(viewingAngleTrace(angles, values, polar, {
         name: escapeHtml(sample.label), legendgroup: group, mode: 'lines+markers',
         line: { color: sample.color, dash: sample.dash, width: 2.2 },
         marker: { color: sample.color, symbol: sample.marker, size: 7 }
       }));
-      const observed = angles.filter((_, index) => values[index] !== null);
-      const oneSide = observed.some(angle => angle !== 0) &&
-        (observed.every(angle => angle >= 0) || observed.every(angle => angle <= 0));
+      const oneSide = angles.some(angle => angle !== 0) &&
+        (angles.every(angle => angle >= 0) || angles.every(angle => angle <= 0));
       if (viewingAngleUI.Mirror.checked && oneSide) {
         mirrored = true;
         traces.push(viewingAngleTrace(angles.map(angle => -angle).reverse(), [...values].reverse(), polar, {
@@ -2486,25 +2574,29 @@
         }));
       }
     }
-    if (optical && viewingAngleUI.Lambertian.checked && reference && measuredCount) {
+    if (optical && viewingAngleUI.Lambertian.checked && references.length) {
       const angles = Array.from({ length: 181 }, (_, index) => index - 90);
-      const scale = normalize ? 1 : reference.zero;
-      const values = angles.map(angle => Math.abs(angle) === 90 ? 0 : scale * Math.cos(angle * Math.PI / 180));
-      traces.unshift(viewingAngleTrace(angles, values, polar, {
-        name: 'Lambertian · ' + (normalize ? 'cos θ' : '0° 값 × cos θ') +
-          (!normalize && measuredCount > 1 ? ' · ' + escapeHtml(reference.label) + ' 0°' : ''),
-        mode: 'lines', line: { color: '#798697', dash: 'dot', width: 2.5 }
+      const baselines = normalize ? references.slice(0, 1) : references;
+      traces.unshift(...baselines.map(({ sample, zero }) => {
+        const scale = normalize ? 1 : zero;
+        return viewingAngleTrace(angles, angles.map(angle => scale * viewingAngleCos(angle)), polar, {
+          name: 'Lambertian · ' + (normalize ? 'cos θ' : '0° 값 × cos θ') +
+            (!normalize && measuredCount > 1 ? ' · ' + escapeHtml(sample.label) : ''),
+          mode: 'lines', line: { color: baselines.length > 1 ? sample.color : '#798697', dash: 'dot', width: 2.3 }
+        });
       }));
     }
     viewingAngleUI.Save.disabled = !traces.length;
     viewingAngleUI.Excel.disabled = !samples.length;
     viewingAngleUI.Plot.hidden = !traces.length;
-    const total = samples.reduce((sum, sample) => sum + sample.points.length, 0);
-    viewingAngleUI.Status.textContent = !samples.length ? '표시할 샘플을 선택하세요.' : traces.length
-      ? measuredCount + '/' + samples.length + '개 샘플 · CF 측정점 ' + total + '개' +
+    viewingAngleUI.Status.textContent = !viewingAngleSamples.length
+      ? '스펙트럼 탭에서 ORDER별 각도를 입력하세요. 휘도가 연결된 측정점이 여기에 표시됩니다.'
+      : !samples.length ? '표시할 측정을 선택하세요.' : traces.length
+      ? measuredCount + '/' + samples.length + '개 측정 · 각도 측정점 ' + plottedPoints + '개' +
         (normalize ? ' · 각 샘플의 0° 값 기준' : '') +
         (mirrored ? ' · 점 없는 파선은 대칭 표시' : '') +
-        (optical && viewingAngleUI.Lambertian.checked && !reference ? ' · Lambertian 0° 기준값 없음' : '')
+        (optical && viewingAngleUI.Lambertian.checked && references.length < (normalize ? samples.length : measuredCount)
+          ? ' · 일부 측정의 Lambertian 0° 기준값 없음' : '')
       : normalize ? '유효한 0° 기준값이 없습니다.' : '선택한 항목의 측정값이 없습니다.';
     if (!traces.length) {
       if (viewingAngleUI.Plot.data) Plotly.purge(viewingAngleUI.Plot);
@@ -2519,10 +2611,13 @@
   function exportViewingAngle() {
     const samples = selectedViewingAngleSamples();
     if (!samples.length) return;
-    const headings = ['Sample', 'File', 'Sheet', 'Point', 'Mode', 'Angle (°)', ...viewingAngleMetrics.map(metric => metric.axis)];
+    const headings = ['Sample', 'File', 'Sheet', 'Point', 'Mode', 'Angle (°)', 'Order', 'Angle source',
+      ...viewingAngleMetrics.map(metric => metric.axis), 'Luminance source'];
     const rows = samples.flatMap(sample => sample.points.map(point => [
-      sample.label, sample.path, sample.sheet, point.id, 'CF', point.angle,
-      ...viewingAngleMetrics.map(metric => point[metric.key] ?? null)
+      sample.label, sample.path, point.sheet || sample.sheet, point.id, point.measurementMode, point.angle,
+      point.order, point.angleSource,
+      ...viewingAngleMetrics.map(metric => point[metric.key] ?? null),
+      hasSpectrumLuminance(point) ? point.luminanceSheet || point.sheet : null
     ]));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headings, ...rows]), 'Viewing Angle');
@@ -2546,7 +2641,6 @@
 
     event.target.value = '';
     const ivlVersion = ++ivlUploadVersion;
-    const angleVersion = ++viewingAngleUploadVersion;
     const angleBatch = [];
     const spectrumVersion = ++spectrumUploadVersion;
     const spectrumBatch = newSpectrumBatch();
@@ -2572,8 +2666,11 @@
           if (source.readExcel) {
             const wb = XLSX.read(await source.readExcel(), { type: 'array' });
             if (ivlVersion !== ivlUploadVersion) return;
-            if (angleVersion === viewingAngleUploadVersion) collectWorkbookViewingAngle(angleBatch, source.path, wb);
-            if (spectrumVersion === spectrumUploadVersion) collectSpectrum(wb, source.path, spectrumBatch);
+            if (spectrumVersion === spectrumUploadVersion) {
+              const tables = workbookAngleMeasurementTables(wb, source.path);
+              collectViewingAngle(angleBatch, source.path, tables);
+              collectSpectrum(wb, source.path, spectrumBatch, tables);
+            }
             const table = findIvlTable(wb);
             if (!table) continue;
             idx = table.indices;
@@ -2583,20 +2680,21 @@
             if (mode >= 0 && !body.some(row => Number.isFinite(spectrumNumber(row[idx.v])) &&
                 Number.isFinite(spectrumNumber(row[idx.j])))) continue;
           } else {
-            if (source.spectrumCsv && spectrumVersion === spectrumUploadVersion) {
-              try {
-                await collectCsvSpectrum(source, spectrumBatch);
-              } catch (error) {
-                spectrumBatch.messages.push(source.spectrumCsv.path + ' · ' + error.message);
+            const rows = await readAngleCsvRows(source, spectrumBatch);
+            if (ivlVersion !== ivlUploadVersion) return;
+            if (spectrumVersion === spectrumUploadVersion) {
+              const tables = readAngleMeasurementTables(rows, 'CSV');
+              collectViewingAngle(angleBatch, source.path, tables);
+              if (source.spectrumCsv) {
+                try {
+                  await collectCsvSpectrum(source, spectrumBatch, tables);
+                } catch (error) {
+                  spectrumBatch.messages.push(source.spectrumCsv.path + ' · ' + error.message);
+                }
               }
             }
             if (ivlVersion !== ivlUploadVersion) return;
-            if (!source.dataCsv) continue;
-            const rows = await readMeasurementCsv(source.dataCsv);
-            if (ivlVersion !== ivlUploadVersion) return;
-            if (angleVersion === viewingAngleUploadVersion) {
-              collectViewingAngle(angleBatch, source.path, parseViewingAngleRows(rows));
-            }
+            if (!rows.length) continue;
             const table = readMeasurementCsvTable(rows);
             body = measurementIvlRows(table);
             if (!body.length) continue;
@@ -2621,10 +2719,16 @@
         }
       }
 
-      if (spectrumVersion === spectrumUploadVersion && (spectrumBatch.samples.length || spectrumSource !== 'spectrum')) {
-        publishSpectrumBatch(spectrumBatch, fileName, 'ivl');
+      if (spectrumVersion === spectrumUploadVersion) {
+        if (spectrumBatch.samples.length || spectrumSource !== 'spectrum') {
+          nativeViewingAngleSamples = angleBatch;
+          publishSpectrumBatch(spectrumBatch, fileName, 'ivl');
+        } else if (angleBatch.length) {
+          nativeViewingAngleSamples = angleBatch;
+          publishAngleControls(false);
+          updateSpectrumSelection();
+        }
       }
-      if (angleVersion === viewingAngleUploadVersion) publishViewingAngle(angleBatch);
       const autoGroups = applyAutoFolderGroups(sampleOrder, folderBySample, sampleGroups, groupColors);
       selectedSamples = [...sampleOrder];
       focusedSample = selectedSamples[0] || null;
@@ -4967,9 +5071,12 @@
     'SelectAll', 'ClearAll', 'SampleList', 'Order', 'LabelMode', 'ColorMode', 'Intensity', 'Empty', 'Plot',
     'Legend', 'LegendLabel', 'LegendKeys', 'Settings', 'XMin', 'XMax', 'LineWidth',
     'FontSize', 'FontBold', 'Reset', 'RangeMessage', 'PeakSection', 'PeakTable',
-    'ResultStatus', 'SavePng', 'SaveExcel', 'CieSection', 'CiePlot', 'CieStatus', 'CieSave'
+    'ResultStatus', 'SavePng', 'SaveExcel', 'CieSection', 'CiePlot', 'CieStatus', 'CieSave',
+    'AngleToggle', 'AngleEnabled', 'AngleEditor', 'AngleInputs', 'AngleSample', 'AngleBulk',
+    'AngleApply', 'AngleStatus', 'AngleTable'
   ].map(name => [name, document.getElementById('spectrum' + name)]));
   const orderSort = new Intl.Collator('en', { numeric: true });
+  const spectrumVoltageTolerance = 0.01;
   const spectrumDashes = ['solid', '8px,5px', '2px,4px', '9px,4px,2px,4px', '15px,5px', '15px,4px,2px,4px'];
   let spectrumSamples = [];
   let spectrumSource = '';
@@ -5679,6 +5786,16 @@
     return readSpectrumSheetRows(workbook, workbook.SheetNames[0]);
   }
 
+  async function readAngleCsvRows(source, batch) {
+    if (!source.dataCsv) return [];
+    try {
+      return await readMeasurementCsv(source.dataCsv);
+    } catch (error) {
+      batch.messages.push(source.dataCsv.path + ' · ' + error.message);
+      return [];
+    }
+  }
+
   function readMeasurementCsvTable(rows) {
     for (let i = 0; i < Math.min(rows.length, 50); i++) {
       const header = rows[i];
@@ -5742,22 +5859,27 @@
     return sweeps;
   }
 
-  async function collectCsvSpectrum(source, batch) {
+  async function collectCsvSpectrum(source, batch, tables) {
     const file = source.spectrumCsv;
     if (!file) return;
     const rows = await readMeasurementCsv(file);
-    const index = rows.findIndex(row => row.some(value => /^(?:NM\/VOLTAGE|NM\/V)$/.test(normHeader(value))));
+    const isCsvSpectrumHeader = value => /^(?:NM\/(?:VOLTAGE|V|ANGLE|DEG))$/.test(normHeader(value));
+    const index = rows.findIndex(row => row.some(isCsvSpectrumHeader));
     if (index < 0) {
       const spectra = parseSpectrumRows(rows).map(curve => ({
         ...curve, voltageSource: curve.voltage === null ? '' : '_Spec.csv 헤더'
       }));
-      addSpectrumSample(batch, source.path, file.path, 'CSV', spectra);
+      addSpectrumSample(batch, source.path, file.path, 'CSV',
+        connectSpectrumLuminance(connectSpectrumMeasurements(spectra, tables), tables));
       return;
     }
 
     const header = rows[index];
-    const wavelengthColumn = header.findIndex(value => /^(?:NM\/VOLTAGE|NM\/V)$/.test(normHeader(value)));
-    const previous = rows[index - 1] ?? [];
+    const wavelengthColumn = header.findIndex(isCsvSpectrumHeader);
+    const preceding = rows.slice(Math.max(0, index - 3), index);
+    const modeRow = preceding.find(row => cfModeColumn(row) === wavelengthColumn);
+    const orderRow = preceding.find(row => isSpectrumOrderHeader(row[wavelengthColumn]));
+    const repetitions = new Map();
     const columns = header.flatMap((value, column) => {
       if (column <= wavelengthColumn) return [];
       const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(?:\(\s*(V|°|DEG)\s*\)|(V|°|DEG))$/i
@@ -5766,15 +5888,19 @@
       const condition = Number(match[1]);
       const voltage = (match[2] ?? match[3]).toUpperCase() === 'V' ? condition : null;
       const angle = voltage === null ? condition : null;
+      const explicitOrder = spectrumOrderId(orderRow?.[column]);
       return [{
-        column, order: String(column - wavelengthColumn), voltage, angle,
+        column, order: displaySpectrumOrder(explicitOrder ?? String(column - wavelengthColumn), repetitions),
+        explicitOrder: explicitOrder !== null,
+        voltage, angle,
         voltageSource: voltage === null ? '' : '_Spec.csv 헤더',
-        measurementMode: normHeader(previous[wavelengthColumn]) === 'MODE' ? normHeader(previous[column]) : ''
+        measurementMode: normHeader(modeRow?.[column])
       }];
     });
     if (!columns.length) throw new Error('스펙트럼에서 전압(V) 또는 각도(°) 헤더를 찾지 못했습니다.');
     const spectra = parseSpectrumColumns(rows, { index, wavelengthColumn, columns });
-    addSpectrumSample(batch, source.path, file.path, 'CSV', spectra);
+    addSpectrumSample(batch, source.path, file.path, 'CSV',
+      connectSpectrumLuminance(connectSpectrumMeasurements(spectra, tables), tables));
   }
 
   function isSpectrumSheet(name) {
@@ -5789,6 +5915,12 @@
 
   function isSpectrumOrderHeader(value) {
     return /^(?:ORDER(?:NO\.?)?|측정순서|순서)$/.test(normHeader(value));
+  }
+
+  function displaySpectrumOrder(order, repetitions) {
+    const count = (repetitions.get(order) ?? 0) + 1;
+    repetitions.set(order, count);
+    return count === 1 ? order : order + ' (' + count + ')';
   }
 
   function isWavelengthHeader(value) {
@@ -5829,28 +5961,32 @@
       const columns = row.flatMap((cell, column) => {
         const id = column === wavelengthColumn ? null : spectrumOrderId(cell);
         if (id === null) return [];
-        const count = (repetitions.get(id) ?? 0) + 1;
-        repetitions.set(id, count);
-        return [{ column, order: count === 1 ? id : id + ' (' + count + ')' }];
+        return [{ column, order: displaySpectrumOrder(id, repetitions) }];
       });
       if (!columns.length) continue;
 
       // Require measured wavelengths immediately below the header, after optional units or blanks.
       const firstValues = rows.slice(index + 1, index + 12)
         .map(next => next[wavelengthColumn])
-        .filter(value => value != null && !isVoltageHeader(value) &&
+        .filter(value => value != null && !isVoltageHeader(value) && angleColumn([value]) < 0 && cfModeColumn([value]) < 0 &&
           !/^\s*(?:\(?nm\)?|\[nm\])?\s*$/i.test(String(value)));
       if (firstValues.length < 3 || !firstValues.slice(0, 3).every(value => isSpectrumWavelength(spectrumNumber(value)))) continue;
-      const voltageRow = rows.slice(Math.max(0, index - 4), index + 5)
+      const nearby = rows.slice(Math.max(0, index - 4), index + 5);
+      const voltageRow = nearby
         .filter(candidate => isVoltageHeader(candidate[wavelengthColumn]))
         .map(row => ({ row, count: columns.filter(({ column }) => spectrumVoltage(row[column]) !== null).length }))
         .sort((a, b) => b.count - a.count)[0]?.row;
-      header = { index, wavelengthColumn, columns, voltageRow };
+      header = { index, wavelengthColumn, columns, voltageRow,
+        angleRow: nearby.find(candidate => angleColumn(candidate) === wavelengthColumn),
+        modeRow: nearby.find(candidate => cfModeColumn(candidate) === wavelengthColumn) };
       break;
     }
     if (!header) throw new Error('파장 열과 Order 번호가 있는 헤더를 찾지 못했습니다.');
     header.columns.forEach(column => {
       column.voltage = spectrumVoltage(header.voltageRow?.[column.column]);
+      const angle = readAngle(header.angleRow?.[column.column]);
+      column.angle = Number.isFinite(angle) ? angle : null;
+      column.measurementMode = normHeader(header.modeRow?.[column.column]);
     });
     return parseSpectrumColumns(rows, header);
   }
@@ -5872,7 +6008,7 @@
     }
 
     const wavelength = [...measuredWavelengths].sort((a, b) => a - b);
-    const spectra = header.columns.flatMap(({ order, voltage, angle = null, voltageSource = '', measurementMode = '' }, index) => {
+    const spectra = header.columns.flatMap(({ order, explicitOrder = true, voltage, angle = null, voltageSource = '', measurementMode = '' }, index) => {
       const values = intensityByColumn[index];
       if (values.size < 3) return [];
       let peakWavelength = null;
@@ -5888,7 +6024,8 @@
         normalization = Math.max(normalization, Math.abs(value));
         return value;
       });
-      return [{ order, voltage, angle, voltageSource, measurementMode, wavelength, intensity, peakWavelength, peakIntensity, normalization }];
+      return [{ order, explicitOrder, sourceIndex: index, voltage, angle, voltageSource, measurementMode, wavelength,
+        intensity, peakWavelength, peakIntensity, normalization }];
     }).sort((a, b) => orderSort.compare(a.order, b.order));
     if (!spectra.length) throw new Error('유효한 파장·강도 쌍이 3개 이상인 Order가 없습니다.');
     return spectra;
@@ -5897,6 +6034,98 @@
   function readSpectrumSheetRows(workbook, sheetName) {
     return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
       header: 1, raw: true, defval: null, blankrows: false
+    });
+  }
+
+  function measurementModesMatch(spectrumMode, rowMode) {
+    if (!spectrumMode || !rowMode || spectrumMode === rowMode) return true;
+    return [['JV', 'IV'], ['JVL', 'IVL']].some(names => names.includes(spectrumMode) && names.includes(rowMode));
+  }
+
+  function connectSpectrumMeasurements(spectra, tables) {
+    const rows = tables.flatMap(table => table.records);
+    if (!rows.length) return spectra;
+    const byOrder = new Map();
+    const byAngle = new Map();
+    for (const point of rows) {
+      if (point.order !== null) {
+        if (!byOrder.has(point.order)) byOrder.set(point.order, []);
+        byOrder.get(point.order).push(point);
+      }
+      if (Number.isFinite(point.angle)) {
+        if (!byAngle.has(point.angle)) byAngle.set(point.angle, []);
+        byAngle.get(point.angle).push(point);
+      }
+    }
+    const orderId = curve => curve.order.split(' ')[0];
+    const compatible = (curve, point) =>
+      (!curve.explicitOrder || point.order === null || point.order === orderId(curve)) &&
+      (curve.angle === null || !Number.isFinite(point.angle) || curve.angle === point.angle) &&
+      (curve.voltage === null || !Number.isFinite(point.V) || Math.abs(curve.voltage - point.V) <= spectrumVoltageTolerance) &&
+      measurementModesMatch(curve.measurementMode, point.measurementMode);
+    const assigned = new Map();
+    const used = new Set();
+    function assignUnique(candidatesFor) {
+      const claims = new Map();
+      const matches = [];
+      for (const curve of spectra) {
+        if (assigned.has(curve)) continue;
+        const candidates = [...new Set(candidatesFor(curve))].filter(point => !used.has(point) && compatible(curve, point));
+        candidates.forEach(point => claims.set(point, (claims.get(point) ?? 0) + 1));
+        if (candidates.length === 1) matches.push([curve, candidates[0]]);
+      }
+      for (const [curve, point] of matches) {
+        if (claims.get(point) !== 1) continue;
+        assigned.set(curve, point);
+        used.add(point);
+      }
+    }
+    assignUnique(curve => curve.explicitOrder ? byOrder.get(orderId(curve)) ?? [] : []);
+    assignUnique(curve => byAngle.get(curve.angle) ?? []);
+
+    // A row sequence is usable only when the entire block agrees with the spectrum columns.
+    const inColumnOrder = [...spectra].sort((a, b) => a.sourceIndex - b.sourceIndex);
+    const firstOrder = Number(inColumnOrder[0].order);
+    const positional = new Map();
+    function alignBlock(curves, points) {
+      if (!curves.length || points.length !== curves.length ||
+          !curves.every((curve, index) => compatible(curve, points[index]) &&
+            (!assigned.has(curve) || assigned.get(curve) === points[index]))) return;
+      curves.forEach((curve, index) => {
+        if (!positional.has(curve)) positional.set(curve, []);
+        positional.get(curve).push(points[index]);
+      });
+    }
+    for (const { records } of tables) {
+      const modes = [...new Set(records.map(point => point.measurementMode))];
+      const blocks = modes.length > 1
+        ? [records, ...modes.map(mode => records.filter(point => point.measurementMode === mode))]
+        : [records];
+      for (const block of blocks) {
+        if (block.length === spectra.length && inColumnOrder.every((curve, index) => {
+          const point = block[index];
+          const positionalOrder = (firstOrder === 0 || firstOrder === 1) && curve.order === String(firstOrder + index);
+          return curve.sourceIndex === index && (curve.explicitOrder && point.order !== null || positionalOrder);
+        })) alignBlock(inColumnOrder, block);
+        const mode = block[0]?.measurementMode;
+        if (mode && block.every(point => point.measurementMode === mode)) {
+          alignBlock(inColumnOrder.filter(curve => !curve.explicitOrder &&
+            curve.measurementMode && measurementModesMatch(curve.measurementMode, mode)), block);
+        }
+      }
+    }
+    assignUnique(curve => positional.get(curve) ?? []);
+
+    return spectra.map(curve => {
+      const point = assigned.get(curve);
+      if (!point) return curve;
+      return {
+        ...curve, measurement: point,
+        voltage: curve.voltage ?? point.V ?? null,
+        voltageSource: curve.voltage === null && Number.isFinite(point.V) ? point.sheet : curve.voltageSource,
+        angle: curve.angle ?? (Number.isFinite(point.angle) ? point.angle : null),
+        measurementMode: curve.measurementMode || point.measurementMode
+      };
     });
   }
 
@@ -5951,14 +6180,68 @@
     }
 
     return spectra.map(curve => {
-      if (curve.voltage !== null) return { ...curve, voltageSource: sheetName };
+      if (curve.voltage !== null) return { ...curve, voltageSource: curve.voltageSource || sheetName };
       const order = curve.order.split(' ')[0];
       const matched = explicit.has(order) ? explicit.get(order) : explicit.size ? null : byPosition.get(order);
       return { ...curve, voltage: matched?.voltage ?? null, voltageSource: matched?.source ?? '' };
     });
   }
 
-  function collectSpectrum(workbook, path, batch) {
+  function hasSpectrumLuminance(row) {
+    return Number.isFinite(row?.L) || Number.isFinite(row?.Lcos);
+  }
+
+  function spectrumLuminanceRow(curve) {
+    return curve.voltageLuminance ?? curve.measurement;
+  }
+
+  function connectSpectrumLuminance(spectra, tables) {
+    const pending = spectra.filter(curve => Number.isFinite(curve.voltage) && !Number.isFinite(spectrumLuminanceRow(curve)?.L));
+    if (!pending.length) return spectra;
+    const used = new Set(spectra.filter(curve => hasSpectrumLuminance(spectrumLuminanceRow(curve))).map(spectrumLuminanceRow));
+    const rows = tables.flatMap((table, tableIndex) => table.records.flatMap((point, rowIndex) =>
+      Number.isFinite(point.V) && Number.isFinite(point.L) && !used.has(point)
+        ? [{ point, tableIndex, id: tableIndex + ':' + rowIndex }] : []
+    ));
+    const claims = new Map();
+    const groups = new Map();
+    for (const curve of pending) {
+      let candidates = rows.filter(({ point }) =>
+        Math.abs(point.V - curve.voltage) <= spectrumVoltageTolerance &&
+        (curve.angle === null || !Number.isFinite(point.angle) || point.angle === curve.angle)
+      );
+      if (!candidates.length) continue;
+      const order = curve.order.split(' ')[0];
+      const preferred = [
+        point => curve.angle !== null && point.angle === curve.angle,
+        point => curve.measurementMode && point.measurementMode && measurementModesMatch(curve.measurementMode, point.measurementMode),
+        point => curve.explicitOrder && point.order === order
+      ];
+      for (const match of preferred) {
+        const better = candidates.filter(({ point }) => match(point));
+        if (better.length) candidates = better;
+      }
+      const nearest = candidates.reduce((distance, { point }) => Math.min(distance, Math.abs(point.V - curve.voltage)), Infinity);
+      candidates = candidates.filter(({ point }) => Math.abs(point.V - curve.voltage) - nearest < 1e-9);
+      const signature = candidates.map(row => row.id).join(',');
+      if (!groups.has(signature)) groups.set(signature, { candidates, curves: [] });
+      groups.get(signature).curves.push(curve);
+      candidates.forEach(row => claims.set(row, (claims.get(row) ?? 0) + 1));
+    }
+    const matched = new Map();
+    for (const { candidates, curves } of groups.values()) {
+      const { tableIndex, point: first } = candidates[0];
+      if (candidates.length !== curves.length || !candidates.every(row =>
+        row.tableIndex === tableIndex && row.point.V === first.V && claims.get(row) === curves.length
+      )) continue;
+      // For repeated identical voltages only pair complete blocks in acquisition order.
+      const ordered = [...curves].sort((a, b) => a.sourceIndex - b.sourceIndex);
+      ordered.forEach((curve, index) => matched.set(curve, candidates[index].point));
+    }
+    return spectra.map(curve => matched.has(curve) ? { ...curve, voltageLuminance: matched.get(curve) } : curve);
+  }
+
+  function collectSpectrum(workbook, path, batch, tables) {
     const sheets = workbook.SheetNames.filter(isSpectrumSheet);
     if (!sheets.length) {
       batch.messages.push(path + ' · Spectrum 시트 없음');
@@ -5970,8 +6253,8 @@
     for (const sheetName of sheets) {
       try {
         const rows = readSpectrumSheetRows(workbook, sheetName);
-        const spectra = applySpectrumVoltages(workbook, sheetName, parseSpectrumRows(rows));
-        addSpectrumSample(batch, path, path, sheetName, spectra);
+        const spectra = applySpectrumVoltages(workbook, sheetName, connectSpectrumMeasurements(parseSpectrumRows(rows), tables));
+        addSpectrumSample(batch, path, path, sheetName, connectSpectrumLuminance(spectra, tables));
         return;
       } catch (error) {
         batch.messages.push(path + ' · ' + sheetName + ' · ' + error.message);
@@ -6009,12 +6292,185 @@
     ]));
   }
 
+  function spectrumAngle(curve) {
+    return spectrumUI.AngleEnabled.checked ? (curve.manualAngle ?? curve.angle) : null;
+  }
+
+  function spectrumAnglePoint(curve, angle) {
+    return withCorrectedLuminance({
+      ...curve.measurement, angle, order: curve.order,
+      L: spectrumLuminanceRow(curve)?.L,
+      luminanceSheet: spectrumLuminanceRow(curve)?.sheet,
+      V: curve.voltage ?? curve.measurement?.V,
+      x: curve.measurement?.x ?? curve.chromaticity?.x,
+      y: curve.measurement?.y ?? curve.chromaticity?.y,
+      measurementMode: curve.measurementMode,
+      angleSource: curve.manualAngle === undefined ? 'File' : 'Manual'
+    });
+  }
+
+  function orderViewingAngleRuns(sample, points) {
+    const voltageCounts = new Map();
+    for (const curve of sample.spectra) {
+      voltageCounts.set(curve.voltage, (voltageCounts.get(curve.voltage) ?? 0) + 1);
+    }
+    // Repeated fixed biases identify separate conditions. Individual readbacks can vary within a sweep.
+    const fixedBiases = points.every(point => Number.isFinite(point.V) && voltageCounts.get(point.V) > 1);
+    const series = new Map();
+    for (const point of points) {
+      const bias = fixedBiases ? point.V : null;
+      if (!series.has(bias)) series.set(bias, [[]]);
+      const runs = series.get(bias);
+      if (runs.at(-1).some(previous => previous.angle === point.angle)) runs.push([]);
+      runs.at(-1).push(point);
+    }
+    return Array.from(series, ([voltage, runs]) => runs.map((points, index) => ({
+      key: 'order:' + sample.index + ':' + voltage + ':' + index,
+      label: sample.label + (voltage === null ? '' : ' · ' + spectrumVoltageLabel(voltage)) +
+        (runs.length > 1 ? ' · 측정 ' + (index + 1) : ''),
+      path: sample.path, sheet: sample.sheetName, folder: sample.group || sample.label,
+      points: points.sort((a, b) => a.angle - b.angle)
+    }))).flat();
+  }
+
+  function refreshViewingAngle(reset = false) {
+    if (!spectrumUI.AngleEnabled.checked) {
+      publishViewingAngle([], reset);
+      return;
+    }
+    const linkedCurves = new Map();
+    for (const sample of spectrumSamples) {
+      for (const curve of sample.spectra) {
+        if (curve.measurement && spectrumAngle(curve) !== null) linkedCurves.set(curve.measurement, curve);
+      }
+    }
+    const nativeRecords = new Set();
+    const nativeSamples = nativeViewingAngleSamples.map(sample => {
+      const byRecord = new Map(sample.points.map(point => [point.record, point]));
+      const points = sample.records.flatMap(record => {
+        const point = byRecord.get(record);
+        const curve = linkedCurves.get(record);
+        if (!point && !curve) return [];
+        nativeRecords.add(record);
+        return [curve ? { ...point, ...spectrumAnglePoint(curve, point?.angle ?? spectrumAngle(curve)) } : point];
+      });
+      points.sort((a, b) => a.angle - b.angle);
+      const voltages = new Set(points.filter(point => Number.isFinite(point.V)).map(point => point.V));
+      const label = voltages.size === 1 ? sample.label + ' · ' + spectrumVoltageLabel([...voltages][0]) : sample.label;
+      return { ...sample, label, points };
+    });
+    const manualSamples = spectrumSamples.flatMap(sample => {
+      const points = sample.spectra.flatMap(curve => {
+        const angle = spectrumAngle(curve);
+        if (angle === null || nativeRecords.has(curve.measurement)) return [];
+        const point = spectrumAnglePoint(curve, angle);
+        return viewingAngleMetrics.some(({ key }) => Number.isFinite(point[key])) ? [point] : [];
+      });
+      return orderViewingAngleRuns(sample, points);
+    });
+    publishViewingAngle([...nativeSamples, ...manualSamples], reset);
+  }
+
+  function currentAngleSample() {
+    return spectrumSamples[Number(spectrumUI.AngleSample.value)];
+  }
+
+  function updateAngleStatus(message = '') {
+    const sample = currentAngleSample();
+    if (!sample) {
+      spectrumUI.AngleStatus.textContent = '파일에서 불러온 CF 각도를 시야각 탭에 표시합니다.';
+      return;
+    }
+    const curves = sample.spectra;
+    const angles = curves.filter(curve => spectrumAngle(curve) !== null).length;
+    const linked = curves.filter(curve => hasSpectrumLuminance(spectrumLuminanceRow(curve))).length;
+    spectrumUI.AngleStatus.textContent = message || '각도 ' + angles + '/' + curves.length +
+      '개 · 휘도 연결 ' + linked + '/' + curves.length + '개 · 각도 범위 −90°~90°';
+  }
+
+  function renderAngleEditor() {
+    const enabled = spectrumUI.AngleEnabled.checked;
+    const sample = currentAngleSample();
+    spectrumUI.AngleEditor.hidden = !enabled;
+    spectrumUI.AngleInputs.hidden = !sample;
+    spectrumUI.AngleTable.hidden = !sample;
+    if (!enabled) return;
+    updateAngleStatus();
+    if (!sample) return;
+    const hasEditable = sample.spectra.some(curve => curve.angle === null);
+    spectrumUI.AngleBulk.disabled = !hasEditable;
+    spectrumUI.AngleApply.disabled = !hasEditable;
+    const rows = sample.spectra.map((curve, index) => {
+      const detected = curve.angle !== null;
+      const value = spectrumAngle(curve) ?? '';
+      const reading = spectrumLuminanceRow(curve);
+      const raw = reading?.L;
+      const linked = Number.isFinite(raw) ? formatNumber(raw)
+        : Number.isFinite(reading?.Lcos) ? 'cos 보정값만 있음' : '휘도 미연결';
+      const source = curve.voltageLuminance
+        ? reading.sheet + ' · 전압 ' + spectrumVoltageLabel(reading.V)
+        : reading?.sheet ?? '';
+      return '<tr><td>' + escapeHtml(curve.order) + '</td><td>' + (curve.voltage ?? '–') + '</td><td>' +
+        '<input type="number" min="-90" max="90" step="any" aria-label="ORDER ' + escapeHtml(curve.order) +
+        ' 각도" data-curve="' + index + '" value="' + value + '"' +
+        (detected ? ' readonly title="파일에서 감지한 각도"' : '') +
+        '></td><td title="' + escapeHtml(source) + '">' + linked + '</td></tr>';
+    }).join('');
+    setHTML('spectrumAngleTable', '<table class="data-table"><thead><tr>' +
+      '<th scope="col">ORDER</th><th scope="col">전압 (V)</th><th scope="col">각도 (°)</th><th scope="col">원본 휘도 (cd/m²)</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>');
+  }
+
+  function commitAngleEdits() {
+    updateAngleStatus();
+    updateSpectrumSelection();
+    refreshViewingAngle();
+  }
+
+  function applyAngleList(input, startIndex = 0) {
+    const sample = currentAngleSample();
+    if (!sample) return false;
+    const source = input.trim();
+    if (!source) return false;
+    const textValues = source.normalize('NFKC').split(/[\s,;]+/);
+    const values = textValues.map(readAngle);
+    const editable = sample.spectra.slice(startIndex).filter(curve => curve.angle === null);
+    if (values.some(value => !Number.isFinite(value) || Math.abs(value) > 90)) {
+      updateAngleStatus('일괄 입력에 −90°~90° 범위의 숫자를 입력하세요.');
+      return false;
+    }
+    if (values.length > editable.length) {
+      updateAngleStatus('입력할 수 있는 ORDER는 ' + editable.length + '개입니다.');
+      return false;
+    }
+    values.forEach((angle, index) => { editable[index].manualAngle = angle; });
+    renderAngleEditor();
+    commitAngleEdits();
+    return true;
+  }
+
+  function publishAngleControls(reset) {
+    const hasNative = nativeViewingAngleSamples.length > 0;
+    const hasCurves = spectrumSamples.length > 0;
+    spectrumUI.AngleToggle.hidden = !hasNative && !hasCurves;
+    spectrumUI.AngleEnabled.checked = hasNative || spectrumSamples.some(sample => sample.spectra.some(curve => curve.angle !== null));
+    spectrumUI.AngleBulk.value = '';
+    const previousSample = spectrumUI.AngleSample.value;
+    spectrumUI.AngleSample.replaceChildren(...spectrumSamples.map(sample => new Option(sample.label, sample.index)));
+    if (!reset && previousSample !== '' && spectrumSamples[Number(previousSample)]) spectrumUI.AngleSample.value = previousSample;
+    renderAngleEditor();
+    refreshViewingAngle(reset);
+  }
+
   function spectrumCondition(curve, mode) {
+    const angle = spectrumAngle(curve);
+    if (mode === 'voltage' && angle !== null) {
+      const bias = curve.voltage;
+      return { key: 'a:' + angle + ':' + (bias ?? ''), label: (bias === null ? '' : spectrumVoltageLabel(bias) + ' · ') +
+        angle + '°', rank: 1, value: angle, voltage: bias };
+    }
     if (mode === 'voltage' && curve.voltage !== null) {
       return { key: 'v:' + curve.voltage, label: spectrumVoltageLabel(curve.voltage), rank: 0, value: curve.voltage };
-    }
-    if (mode === 'voltage' && curve.angle !== null) {
-      return { key: 'a:' + curve.angle, label: curve.angle + '°', rank: 1, value: curve.angle };
     }
     return { key: 'o:' + curve.order, label: 'Order ' + curve.order, rank: 2, value: null };
   }
@@ -6026,7 +6482,9 @@
       conditions.set(condition.key, condition);
     }
     return [...conditions.values()].sort((a, b) => {
-      return a.rank - b.rank || (a.rank < 2 ? a.value - b.value : orderSort.compare(a.label, b.label));
+      return a.rank - b.rank || (a.rank < 2
+        ? (a.voltage ?? 0) - (b.voltage ?? 0) || a.value - b.value
+        : orderSort.compare(a.label, b.label));
     });
   }
 
@@ -6080,8 +6538,9 @@
     const angleCount = curves.filter(curve => curve.angle !== null).length;
     spectrumUI.FileStatus.textContent = fileName + ' · ' + (spectrumSamples.length
       ? spectrumSamples.length + '개 샘플, ' + orders.size + '종 Order · 전압 연결 ' + mappedCount + '/' + curves.length + (angleCount ? ' · 각도 ' + angleCount + '개' : '')
-      : '읽을 수 있는 Spectrum 시트 또는 _Spec.csv가 없습니다.');
+      : nativeViewingAngleSamples.length ? 'CF 시야각 측정 데이터 로드 완료' : '읽을 수 있는 Spectrum 시트 또는 _Spec.csv가 없습니다.');
     showSpectrumMessages(batch.messages);
+    publishAngleControls(true);
     updateSpectrumSelection();
   }
 
@@ -6091,7 +6550,6 @@
     const fileName = measurementUploadName(files);
     event.target.value = '';
     const version = ++spectrumUploadVersion;
-    const angleVersion = viewingAngleUploadVersion;
     const angleBatch = [];
     const batch = newSpectrumBatch();
     spectrumUI.FileStatus.textContent = fileName + ' · 읽는 중…';
@@ -6105,18 +6563,15 @@
             const buffer = await source.readExcel();
             if (version !== spectrumUploadVersion) return;
             const workbook = XLSX.read(buffer, { type: 'array' });
-            if (angleVersion === viewingAngleUploadVersion) collectWorkbookViewingAngle(angleBatch, source.path, workbook);
-            collectSpectrum(workbook, source.path, batch);
+            const tables = workbookAngleMeasurementTables(workbook, source.path);
+            collectViewingAngle(angleBatch, source.path, tables);
+            collectSpectrum(workbook, source.path, batch, tables);
           } else {
-            if (source.dataCsv && angleVersion === viewingAngleUploadVersion) {
-              try {
-                const rows = await readMeasurementCsv(source.dataCsv);
-                collectViewingAngle(angleBatch, source.path, parseViewingAngleRows(rows));
-              } catch (error) {
-                batch.messages.push(source.path + ' · ' + error.message);
-              }
-            }
-            if (source.spectrumCsv) await collectCsvSpectrum(source, batch);
+            const rows = await readAngleCsvRows(source, batch);
+            if (version !== spectrumUploadVersion) return;
+            const tables = readAngleMeasurementTables(rows, 'CSV');
+            collectViewingAngle(angleBatch, source.path, tables);
+            if (source.spectrumCsv) await collectCsvSpectrum(source, batch, tables);
           }
           if (version !== spectrumUploadVersion) return;
         } catch (error) {
@@ -6124,16 +6579,10 @@
         }
       }
       if (version !== spectrumUploadVersion) return;
-      const loadedAngle = angleBatch.length && angleVersion === viewingAngleUploadVersion;
-      if (loadedAngle) publishViewingAngle(angleBatch);
-      if (!batch.samples.length) {
-        if (loadedAngle) {
-          spectrumUI.FileStatus.textContent = fileName + ' · 시야각 탭에 CF 측정 데이터를 추가했습니다.';
-          showSpectrumMessages(batch.messages);
-          return;
-        }
+      if (!batch.samples.length && !angleBatch.length) {
         throw new Error('읽을 수 있는 Spectrum 시트 또는 _Spec.csv가 없습니다.');
       }
+      nativeViewingAngleSamples = angleBatch;
       publishSpectrumBatch(batch, fileName, 'spectrum');
     } catch (error) {
       if (version !== spectrumUploadVersion) return;
@@ -6221,7 +6670,7 @@
         ? curve.intensity.map(value => value === null ? null : value / curve.normalization)
         : curve.intensity;
       return [{
-        ...curve, sample, condition, displayed,
+        ...curve, angle: spectrumAngle(curve), sample, condition, displayed,
         color: colorByFolder ? spectrumGroupColors.get(sample.group) : spectrumConditionColors.get(condition.key),
         dash: spectrumDash(colorByFolder ? sample.groupStyle : sample.index),
         symbol: markers[(colorByFolder ? sample.groupStyle : sample.index) % markers.length]
@@ -6262,16 +6711,19 @@
     const traces = curves.map(curve => {
       const sample = escapeHtml(curve.sample.label).replaceAll('%', '&#37;');
       const condition = curve.condition.label;
-      const measured = curve.voltage !== null ? spectrumVoltageLabel(curve.voltage)
-        : curve.angle !== null ? curve.angle + '°' : '';
+      const measured = [curve.voltage === null ? '' : spectrumVoltageLabel(curve.voltage),
+        curve.angle === null ? '' : curve.angle + '°'].filter(Boolean).join(' · ');
       const other = measured ? (mode === 'voltage' ? ' · Order ' + curve.order : ' · ' + measured) : '';
+      const rawLuminance = spectrumLuminanceRow(curve)?.L;
+      const luminance = spectrumUI.AngleEnabled.checked && Number.isFinite(rawLuminance)
+        ? 'L ' + formatNumber(rawLuminance) + ' cd/m²<br>' : '';
       return {
         x: curve.wavelength, y: curve.displayed, customdata: curve.intensity,
         name: sample + ' · ' + condition, type: 'scatter', mode: 'lines', connectgaps: false,
         line: { color: curve.color, width: lineWidth, dash: curve.dash, simplify: false },
         hovertemplate: 'λ %{x:.4~g} nm<br>' +
           (normalized ? 'Normalized %{y:.5~g}<br>' : '') +
-          'Raw %{customdata:.6~g}<extra>' + sample + ' · ' + condition + other +
+          luminance + 'Raw %{customdata:.6~g}<extra>' + sample + ' · ' + condition + other +
           (curve.measurementMode ? ' · ' + escapeHtml(curve.measurementMode) : '') + '</extra>'
       };
     });
@@ -6283,14 +6735,17 @@
 
     const hasAngles = curves.some(curve => curve.angle !== null);
     const formatCoordinate = value => value?.toFixed(4) ?? '–';
-    const rows = curves.map(curve =>
-      '<tr><td>' + escapeHtml(curve.sample.label) + '</td><td title="' + escapeHtml(curve.voltageSource) + '">' +
-      (curve.voltage ?? '–') + '</td>' + (hasAngles ? '<td>' + (curve.angle ?? '–') + '</td>' : '') + '<td>' + curve.order +
+    const rows = curves.map(curve => {
+      const rawLuminance = spectrumLuminanceRow(curve)?.L;
+      return '<tr><td>' + escapeHtml(curve.sample.label) + '</td><td title="' + escapeHtml(curve.voltageSource) + '">' +
+      (curve.voltage ?? '–') + '</td>' + (hasAngles ? '<td>' + (curve.angle ?? '–') + '</td><td>' +
+        (Number.isFinite(rawLuminance) ? formatNumber(rawLuminance) : '–') + '</td>' : '') + '<td>' + curve.order +
       '</td><td>' + formatNumber(curve.peakWavelength) + '</td><td>' + formatNumber(curve.peakIntensity) +
-      '</td><td>' + formatCoordinate(curve.chromaticity?.x) + '</td><td>' + formatCoordinate(curve.chromaticity?.y) + '</td></tr>'
-    );
+      '</td><td>' + formatCoordinate(curve.chromaticity?.x) + '</td><td>' + formatCoordinate(curve.chromaticity?.y) + '</td></tr>';
+    });
     setHTML('spectrumPeakTable', '<table class="data-table"><thead><tr><th scope="col">샘플</th>' +
-      '<th scope="col">전압 (V)</th>' + (hasAngles ? '<th scope="col">각도 (°)</th>' : '') + '<th scope="col">Order</th><th scope="col">피크 파장 (nm)</th><th scope="col">원본 피크 강도</th>' +
+      '<th scope="col">전압 (V)</th>' + (hasAngles ? '<th scope="col">각도 (°)</th><th scope="col">휘도 (cd/m²)</th>' : '') +
+      '<th scope="col">Order</th><th scope="col">피크 파장 (nm)</th><th scope="col">원본 피크 강도</th>' +
       '<th scope="col">CIE x</th><th scope="col">CIE y</th>' +
       '</tr></thead><tbody>' + rows.join('') + '</tbody></table>');
     const visibleSamples = new Set(curves.map(curve => curve.sample)).size;
@@ -6351,6 +6806,10 @@
       'Voltage (V)': curve.voltage,
       'Voltage source': curve.voltageSource,
       'Angle (°)': curve.angle,
+      'Angle source': curve.angle === null ? null : spectrumAnglePoint(curve, curve.angle).angleSource,
+      'Luminance (cd/m²)': spectrumLuminanceRow(curve)?.L ?? null,
+      'Luminance × cos θ (cd/m²)': curve.angle === null ? null : spectrumAnglePoint(curve, curve.angle).Lcos ?? null,
+      'Luminance source': spectrumLuminanceRow(curve)?.sheet ?? null,
       'Measurement mode': curve.measurementMode,
       Folder: curve.sample.group,
       'Source file': curve.sample.path,
@@ -6384,8 +6843,8 @@
       for (let start = 0; start < spectra.length; start += 8191) {
         const columns = [{ name: 'Wavelength (nm)', data: spectra[0].wavelength }];
         spectra.slice(start, start + 8191).forEach(curve => {
-          const measured = curve.voltage !== null ? spectrumVoltageLabel(curve.voltage)
-            : curve.angle !== null ? curve.angle + '°' : '';
+          const measured = [curve.voltage === null ? '' : spectrumVoltageLabel(curve.voltage),
+            curve.angle === null ? '' : curve.angle + '°'].filter(Boolean).join(' · ');
           const condition = 'Order ' + curve.order + (measured ? ' (' + measured + ')' : '');
           columns.push({ name: condition + ' Raw', data: curve.intensity });
           columns.push({ name: condition + ' Displayed', data: curve.displayed });
@@ -6404,6 +6863,42 @@
 
   spectrumUI.Pick.addEventListener('click', () => spectrumUI.FileInput.click());
   spectrumUI.FileInput.addEventListener('change', handleSpectrumZipUpload);
+  spectrumUI.AngleEnabled.addEventListener('change', () => {
+    renderAngleEditor();
+    refreshViewingAngle();
+    updateSpectrumSelection();
+  });
+  spectrumUI.AngleSample.addEventListener('change', () => {
+    spectrumUI.AngleBulk.value = '';
+    renderAngleEditor();
+  });
+  spectrumUI.AngleApply.addEventListener('click', () => {
+    if (applyAngleList(spectrumUI.AngleBulk.value)) spectrumUI.AngleBulk.value = '';
+  });
+  spectrumUI.AngleBulk.addEventListener('keydown', event => {
+    if (event.key === 'Enter') spectrumUI.AngleApply.click();
+  });
+  spectrumUI.AngleTable.addEventListener('change', event => {
+    const input = event.target.closest('input[data-curve]:not([readonly])');
+    if (!input) return;
+    const curve = currentAngleSample().spectra[Number(input.dataset.curve)];
+    if (!input.validity.valid) {
+      input.value = curve.manualAngle ?? '';
+      updateAngleStatus('각도는 −90°~90° 사이로 입력하세요.');
+      return;
+    }
+    if (input.value === '') delete curve.manualAngle;
+    else curve.manualAngle = input.valueAsNumber;
+    commitAngleEdits();
+  });
+  spectrumUI.AngleTable.addEventListener('paste', event => {
+    const input = event.target.closest('input[data-curve]:not([readonly])');
+    if (!input) return;
+    const pasted = event.clipboardData.getData('text').trim();
+    if (!/[,\s]/.test(pasted)) return;
+    event.preventDefault();
+    applyAngleList(pasted, Number(input.dataset.curve));
+  });
   spectrumUI.SampleList.addEventListener('change', updateSpectrumSelection);
   [spectrumUI.SelectAll, spectrumUI.ClearAll].forEach(button => {
     button.addEventListener('click', () => {
